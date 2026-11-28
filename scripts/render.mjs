@@ -380,6 +380,8 @@ async function main() {
 
   const chromePath = findChrome();
   if (!chromePath) die('Chrome/Edge not found. Install Google Chrome or set CHROME_PATH to its executable.');
+  // Without this check a missing ffmpeg shows up as a render that never finishes (nothing drains the pipe).
+  if ((!stills || o.sheet || audioFile) && !which('ffmpeg')) die('ffmpeg not found on PATH. Install it (see README.md) and open a new terminal; `--doctor` checks the toolchain.');
 
   const { server, port } = await startServer(root);
   const origin = `http://127.0.0.1:${port}`;
@@ -517,12 +519,13 @@ async function main() {
       let ffFailed = null;
       ff.on('error', (e) => { ffFailed = e.code === 'ENOENT' ? 'ffmpeg not found on PATH' : String(e); });
       ff.stdin.on('error', () => { /* surfaced through the exit code */ });
-      const ffExit = new Promise((resolve) => ff.on('close', resolve));
-      for (let i = i0; i < i1 && !ffFailed; i++) {
+      let ffClosed = false;
+      const ffExit = new Promise((resolve) => ff.on('close', (c) => { ffClosed = true; resolve(c); }));
+      for (let i = i0; i < i1 && !ffFailed && !ffClosed; i++) {
         for (let j = 0; j < blur; j++) {
           const t = t0 + i / fps + (blur > 1 ? ((j + 0.5) / blur - 0.5) * shutter / fps : 0);
           const buf = await grab(S, t);
-          if (!ff.stdin.write(buf)) await once(ff.stdin, 'drain');
+          if (!ff.stdin.write(buf)) await Promise.race([once(ff.stdin, 'drain'), ffExit]); // ffmpeg may die mid-render
         }
         done++;
         if (done % 10 === 0 || done === total) progress();
@@ -554,7 +557,8 @@ async function main() {
     }
     if (audioFile) {
       const final = path.join(workDir, `final${alpha ? ext : '.mp4'}`);
-      const ac = ext === '.webm' ? ['-c:a', 'libopus', '-b:a', '160k'] : ['-c:a', 'aac', '-b:a', '192k'];
+      // Always stereo: ffmpeg 9.1's built-in AAC encoder never finishes on some mono tracks at this bitrate.
+      const ac = [...(ext === '.webm' ? ['-c:a', 'libopus', '-b:a', '160k'] : ['-c:a', 'aac', '-b:a', '192k']), '-ac', '2'];
       const r = spawnSync('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-i', video, '-ss', String(t0), '-i', audioFile, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', ...ac, '-shortest', ...(ext === '.mp4' ? ['-movflags', '+faststart'] : []), final]);
       if (r.status !== 0) die('could not add the audio track: ' + r.stderr);
       video = final;
