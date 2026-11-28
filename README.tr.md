@@ -77,7 +77,8 @@ node scripts\render.mjs my-video\index.html --out logo.webm --alpha
 node scripts\render.mjs my-video\index.html --out video.mp4 --audio muzik.mp3
 ```
 
-Sayfanın başka sitelerden indirdiği her şey (CDN'deki Three.js, yazı tipleri, modeller) ilk render'da
+Three.js r170 repoya dahildir (`templates/starter/vendor/three`); başlangıç sahnesi ve örnekler internetsiz render
+edilir. Sahnenin başka sitelerden indirdiği diğer her şey (yazı tipleri, modeller, CDN'den ek addon'lar) ilk render'da
 `~/.cache/cinematic-3d-video` klasörüne kaydedilir; sonraki render'lar internetsiz de çalışır (`--no-cache` ile kapanır).
 
 ## Test
@@ -97,7 +98,8 @@ yap, dikey 1080x1920."*
 - `scripts/render.mjs`: bağımlılıksız render aracı
 - `scripts/selftest.mjs`: uçtan uca testler
 - `templates/smoke-test.html`: araç zincirini doğrulayan test sahnesi
-- `templates/starter/`: Three.js başlangıç sahnesi (parlak nesne, halkalar, parçacıklar, bloom, kamera yolu, başlık)
+- `templates/starter/`: Three.js başlangıç sahnesi (parlak nesne, halkalar, parçacıklar, bloom, kamera yolu, başlık);
+  `vendor/three` içinde Three.js r170 var, internet gerekmez
 - `templates/blender/`: Blender şablonu (Cycles, varsa GPU)
 - `references/`: sahne sözleşmesi, sinematografi rehberi, sorun giderme, Blender notları
 - `examples/`: en üstteki üç örnek sahne ve her birinin `preview.gif` dosyası. Başlangıç sahnesinin `lib/`

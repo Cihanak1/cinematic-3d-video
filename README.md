@@ -46,7 +46,8 @@ Chrome, so it works best in Claude Code or a desktop session with code execution
 
 A GPU is not required but makes rendering much faster. The log prints which WebGL renderer was used.
 
-Everything the page downloads from another site (Three.js from the CDN, fonts, models) is cached in
+Three.js r170 is vendored in `templates/starter/vendor/three`, so the starter and the examples render without
+internet. Anything else a scene downloads from another site (fonts, models, extra addons from a CDN) is cached in
 `~/.cache/cinematic-3d-video` on the first render, so later renders work offline. `--no-cache` turns this off.
 
 ## Quick start
@@ -109,6 +110,7 @@ scripts/render.mjs          deterministic renderer: Chrome DevTools + ffmpeg, no
 scripts/selftest.mjs        end-to-end tests (node scripts/selftest.mjs)
 templates/smoke-test.html   dependency-free WebGL scene that checks the toolchain
 templates/starter/          Three.js starter: glossy hero, rings, particles, bloom, camera path, HTML title
+                            (vendor/three holds Three.js r170, so it renders offline)
 templates/blender/          headless Blender template (Cycles, GPU if available)
 references/                 page contract, cinematography guide, troubleshooting, Blender notes
 examples/                   the three scenes shown at the top, each with its preview.gif
@@ -131,7 +133,7 @@ SVG or a GSAP timeline. Everything animated must be a pure function of `t`. See 
 - The render pipeline and the animation helpers are covered by `scripts/selftest.mjs` (run in CI).
 - The Three.js starter scene's look (exposure, bloom, materials, camera path, title legibility) was tuned by eye on
   real renders (Chrome 158, NVIDIA GPU through ANGLE/D3D11). Other GPUs or software WebGL can differ slightly, so look
-  at a few stills first. Three.js itself loads from a CDN (pinned to r170) unless you vendor it.
+  at a few stills first.
 - Motion blur multiplies render time by the `--blur` value (use it for the final render only); blur is averaged in
   gamma space, which is fine for typical motion.
 - `--alpha` makes the *page* background transparent. A Three.js scene must also render with a transparent clear colour

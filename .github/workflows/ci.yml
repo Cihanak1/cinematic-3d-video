@@ -18,8 +18,7 @@ jobs:
         run: node scripts/render.mjs --doctor
       - name: Self-test (renderer, motion blur, alpha, audio, workers, cache)
         run: node scripts/selftest.mjs
-      # The starter scene needs Three.js from the CDN, which the self-test deliberately avoids.
-      # Rendering it here proves the real scene still works and leaves stills to look at.
+      # The self-test already renders the starter offline; this leaves full-size stills to look at.
       - name: Render the starter scene
         run: |
           cp -r templates/starter /tmp/starter

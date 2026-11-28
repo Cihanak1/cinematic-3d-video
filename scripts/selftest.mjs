@@ -165,4 +165,24 @@ test('remote files are cached, so a second render works offline', async () => {
   assert.ok(px(160, 90)[0] > 200 && px(160, 90)[2] < 60, 'orange from the cached module');
 });
 
+test('the starter and the examples render without any network request (vendored Three.js)', () => {
+  // Every remote response would be written to the cache folder, and every failed one printed as "load failed",
+  // so an empty cache folder and a clean log mean the page never left 127.0.0.1.
+  const starter = path.join(tmp, 'starter');
+  fs.cpSync(path.join(root, 'templates', 'starter'), starter, { recursive: true }); // the way users copy it
+  const scenes = [[path.join(starter, 'index.html')],
+    ...['title-reveal', 'product-turntable', 'fly-through'].map((n) => [path.join(root, 'examples', n, 'index.html'), '--root', root])];
+  for (const [scene, ...extra] of scenes) {
+    const cacheDir = fs.mkdtempSync(path.join(tmp, 'nocache-'));
+    const f = path.join(fs.mkdtempSync(path.join(tmp, 'offline-')), 'v.mp4');
+    const out = ok([scene, ...extra, '--out', f, '--start', '3', '--end', '3.1', '--cache-dir', cacheDir, ...SIZE]);
+    assert.doesNotMatch(out, /load failed|page error/, scene);
+    assert.deepEqual(fs.readdirSync(cacheDir), [], `${scene} fetched something from the network`);
+    const px = firstFrameRGBA(f, 320, 180);
+    let lit = 0;
+    for (let y = 0; y < 180; y += 6) for (let x = 0; x < 320; x += 6) lit += px(x, y).slice(0, 3).some((v) => v > 60);
+    assert.ok(lit > 20, `${scene} rendered an (almost) black frame`);
+  }
+});
+
 test.after(() => { fs.rmSync(tmp, { recursive: true, force: true }); });

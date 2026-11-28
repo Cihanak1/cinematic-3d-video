@@ -23,9 +23,9 @@ node -v        # 22 or newer (render.mjs uses the built-in WebSocket)
 ffmpeg -version
 ```
 
-Chrome, Edge or Chromium must be installed (found automatically; set `CHROME_PATH` to override). Three.js is loaded
-from a CDN by the scene; the renderer caches every remote file in `~/.cache/cinematic-3d-video` on first use, so only
-the very first render needs internet (or vendor Three.js, see `references/troubleshooting.md`). If a tool is missing, tell the user exactly what to install and stop guessing at
+Chrome, Edge or Chromium must be installed (found automatically; set `CHROME_PATH` to override). Three.js r170 is
+vendored in `templates/starter/vendor/three` (the starter's import map points there), so no internet is needed. Anything
+a scene loads from another site is cached in `~/.cache/cinematic-3d-video` on first use (see `references/troubleshooting.md`). If a tool is missing, tell the user exactly what to install and stop guessing at
 workarounds. Blender is only needed for the photoreal path.
 
 Run the dependency-free smoke test once when a machine is new. It proves Chrome, WebGL and ffmpeg all work, so any

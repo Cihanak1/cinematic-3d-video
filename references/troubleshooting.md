@@ -2,24 +2,22 @@
 
 ## The renderer says the scene "never set window.__ready"
 Look at the lines printed above that message: page exceptions, `[load failed]` lines and 404s explain it almost every time.
-- `[load failed] https://cdn.jsdelivr.net/...`: the machine is offline or blocks the CDN. Vendor Three.js (below).
-- A module `import` that cannot be resolved: the import map in `index.html` is missing a `three/addons/` entry or has a typo.
+- `[load failed] https://cdn.jsdelivr.net/...`: the machine is offline or blocks the CDN. Use the vendored copy (below).
+- A module `import` that cannot be resolved: the import map in `index.html` is missing a `three/addons/` entry or has a typo,
+  or the addon is not in `vendor/three` (404 on `vendor/three/examples/jsm/...`; see below).
 - An error thrown inside your scene code before `installTimeline(...)` ran: fix it; the page never reaches the end of the script.
 - A `GLTFLoader`/texture request that 404s: the file is outside the served folder. Put assets next to `index.html` (or pass `--root`).
 
 ## Offline / vendored Three.js
-Usually nothing to do: the renderer caches remote files (the CDN's Three.js, fonts, models) in
-`~/.cache/cinematic-3d-video` the first time it sees them and serves them from disk afterwards (`--cache-dir` moves it,
-`--no-cache` disables it). Only the first render on a machine needs internet. To work fully offline from the start, or to
-ship a self-contained folder, vendor Three.js:
-```bash
-cd my-video && npm init -y && npm i three@0.170.0
-```
-Then in `index.html` change the import map to:
-```json
-{ "imports": { "three": "./node_modules/three/build/three.module.js", "three/addons/": "./node_modules/three/examples/jsm/" } }
-```
-`render.mjs` serves the scene's folder, so this works unchanged. Commit nothing from `node_modules`.
+Nothing to do for the starter: Three.js r170 lives in `templates/starter/vendor/three` and the import map points there,
+so a copied scene folder is self-contained (`render.mjs` serves the scene's folder). Only the addons the starter uses or
+these references mention are included (post-processing, BokehPass, RoomEnvironment, GLTFLoader, RGBELoader). For another
+one, copy it from the same version into `vendor/three/examples/jsm/`, or map that single file to the CDN in the import
+map; `vendor/three/README.md` shows both.
+
+Other remote files (fonts, models, CDN addons) are cached in `~/.cache/cinematic-3d-video` the first time the renderer
+sees them and served from disk afterwards (`--cache-dir` moves it, `--no-cache` disables it), so only the first render
+that uses them needs internet.
 
 ## Black, empty or flickering frames
 - Missing `preserveDrawingBuffer: true` on the WebGL renderer (the starter sets it).
