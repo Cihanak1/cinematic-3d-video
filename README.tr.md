@@ -99,8 +99,9 @@ yap, dikey 1080x1920."*
 
 Render hattı ve animasyon yardımcıları `scripts/selftest.mjs` ile test ediliyor (CI'da da çalışır). Yükseklik en az 160 px
 olmalı (daha kısa görünüm Chrome'u kilitliyor, araç bunu reddeder). `--alpha` sayfa arka planını saydam yapar; Three.js
-sahnesinde de saydam clear color gerekir, başlangıç sahnesinin bloom'u alpha ile henüz denenmedi. Başlangıç sahnesinin görünümü (ışık şiddetleri, bloom) göz ile
-değil mantıkla ayarlandı; ilk gerçek render'da ayar yapman gerekebilir. Blender şablonu yazıldığı ortamda
+sahnesinde de saydam clear color gerekir, başlangıç sahnesinin bloom'u alpha ile henüz denenmedi. Başlangıç sahnesinin görünümü (pozlama, bloom, malzemeler, kamera
+yolu, başlığın okunurluğu) gerçek render'lara bakılarak gözle ayarlandı (Chrome 158, NVIDIA GPU, ANGLE/D3D11). Başka
+GPU'larda ya da yazılım WebGL'inde küçük farklar olabilir; önce birkaç kareye bak. Blender şablonu yazıldığı ortamda
 çalıştırılamadı, ilk çalıştırmayı test olarak gör.
 
 Lisans: MIT.

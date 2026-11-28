@@ -116,8 +116,9 @@ SVG or a GSAP timeline. Everything animated must be a pure function of `t`. See 
 ## Status and limitations
 
 - The render pipeline and the animation helpers are covered by `scripts/selftest.mjs` (run in CI).
-- The Three.js starter scene's *look* (light intensities, bloom strength) was tuned by reasoning rather than by eye;
-  expect to adjust it on the first real render. Three.js itself loads from a CDN (pinned to r170) unless you vendor it.
+- The Three.js starter scene's look (exposure, bloom, materials, camera path, title legibility) was tuned by eye on
+  real renders (Chrome 158, NVIDIA GPU through ANGLE/D3D11). Other GPUs or software WebGL can differ slightly, so look
+  at a few stills first. Three.js itself loads from a CDN (pinned to r170) unless you vendor it.
 - Motion blur multiplies render time by the `--blur` value (use it for the final render only); blur is averaged in
   gamma space, which is fine for typical motion.
 - `--alpha` makes the *page* background transparent. A Three.js scene must also render with a transparent clear colour

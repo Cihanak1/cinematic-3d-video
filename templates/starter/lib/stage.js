@@ -5,6 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 export * from './math.js';
@@ -23,6 +24,7 @@ export function createStage({
   exposure = 1.0,
   envIntensity = 0.6,
   bloom = { strength: 0.8, radius: 0.6, threshold: 0.85 }, // set to null to disable
+  maxHDR = 16, // brightest value that reaches the bloom; set to null to disable
 } = {}) {
   const w = window.innerWidth, h = window.innerHeight, dpr = window.devicePixelRatio || 1;
 
@@ -49,6 +51,17 @@ export function createStage({
   composer.setSize(w, h);
   composer.addPass(new RenderPass(scene, camera));
   let bloomPass = null;
+  if (bloom && maxHDR) {
+    // A one-pixel specular highlight can be hundreds of times brighter than 1.0 (glancing angles on clearcoat);
+    // the bloom blurs it into a visible square "firefly". Tone mapping makes 16 and 200 look the same white,
+    // so clamping here only changes the glow.
+    composer.addPass(new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, maxHDR: { value: maxHDR } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform sampler2D tDiffuse; uniform float maxHDR; varying vec2 vUv;'
+        + 'void main() { vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(min(c.rgb, vec3(maxHDR)), c.a); }',
+    }));
+  }
   if (bloom) {
     bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), bloom.strength, bloom.radius, bloom.threshold);
     composer.addPass(bloomPass);
