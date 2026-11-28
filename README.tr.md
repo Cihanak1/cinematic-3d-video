@@ -1,5 +1,11 @@
 # cinematic-3d-video (Türkçe)
 
+| Logo/başlık açılışı | Ürün tanıtımı (turntable) | Kamera turu (fly-through) |
+|---|---|---|
+| ![Logo/başlık açılışı](examples/title-reveal/preview.gif) | ![Ürün tanıtımı](examples/product-turntable/preview.gif) | ![Kamera turu](examples/fly-through/preview.gif) |
+
+<sub>Bu skill ile render edildi (`examples/`, her biri 5 sn, 960x540, `--scale 2`); burada küçük GIF olarak gösteriliyor.</sub>
+
 Claude'a **3D animasyon tarzı videolar** (logo/başlık açılışları, ürün tanıtımları, soyut hareket grafikleri, kamera
 turları) yapmayı öğreten bir skill. Claude kodla bir Three.js sahnesi yazar, sahne headless Chrome'da kare kare
 render edilir ve ffmpeg ile MP4'e çevrilir. Fotogerçekçi işler için Blender yolu da eklidir.
@@ -94,6 +100,9 @@ yap, dikey 1080x1920."*
 - `templates/starter/`: Three.js başlangıç sahnesi (parlak nesne, halkalar, parçacıklar, bloom, kamera yolu, başlık)
 - `templates/blender/`: Blender şablonu (Cycles, varsa GPU)
 - `references/`: sahne sözleşmesi, sinematografi rehberi, sorun giderme, Blender notları
+- `examples/`: en üstteki üç örnek sahne ve her birinin `preview.gif` dosyası. Başlangıç sahnesinin `lib/`
+  klasörünü kullandıkları için repo kökünden `--root .` ile render edilirler:
+  `node scripts\render.mjs examples\title-reveal\index.html --root . --out baslik.mp4`
 
 ## Durum
 

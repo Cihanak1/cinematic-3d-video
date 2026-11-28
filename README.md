@@ -1,5 +1,11 @@
 # cinematic-3d-video
 
+| Logo and title reveal | Product turntable | Camera fly-through |
+|---|---|---|
+| ![Logo and title reveal](examples/title-reveal/preview.gif) | ![Product turntable](examples/product-turntable/preview.gif) | ![Camera fly-through](examples/fly-through/preview.gif) |
+
+<sub>Rendered with this skill (`examples/`, 5 s each at 960x540 with `--scale 2`), shown here as small GIFs.</sub>
+
 A [Claude skill](https://docs.claude.com) that teaches Claude to make **3D-animation-style videos** (logo and title
 reveals, product showcases, abstract motion graphics, camera fly-throughs) by writing a Three.js scene as code,
 rendering it frame by frame in headless Chrome and encoding it with ffmpeg. A headless Blender path is included for
@@ -105,6 +111,13 @@ templates/smoke-test.html   dependency-free WebGL scene that checks the toolchai
 templates/starter/          Three.js starter: glossy hero, rings, particles, bloom, camera path, HTML title
 templates/blender/          headless Blender template (Cycles, GPU if available)
 references/                 page contract, cinematography guide, troubleshooting, Blender notes
+examples/                   the three scenes shown at the top, each with its preview.gif
+```
+
+The examples share the starter's `lib/`, so render them from the repository root with `--root .`:
+
+```bash
+node scripts/render.mjs examples/title-reveal/index.html --root . --out title.mp4
 ```
 
 ## The page contract in one paragraph
