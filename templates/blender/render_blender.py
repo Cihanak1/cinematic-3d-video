@@ -6,8 +6,8 @@ Headless Blender scene: glossy hero object, orbiting camera, area lights, Cycles
 Then encode:
     ffmpeg -framerate 30 -i frames/frame_%04d.png -c:v libx264 -crf 18 -pix_fmt yuv420p video.mp4
 
-Written against Blender 4.x. It has NOT been run in the environment where this skill was authored (no Blender there),
-so treat the first run as a test: render 1-2 frames (--frames 2) and read Blender's console output.
+Tested with Blender 5.3 (Cycles on an NVIDIA GPU through OptiX). Written for 4.x as well, but not run there, and the
+CPU fallback has not been exercised; on a new machine render 1-2 frames first (--frames 2) and read the console output.
 This is a starting point; replace the hero, materials, lights and camera path with what the brief needs.
 """
 import argparse
@@ -36,6 +36,12 @@ def link(obj):
     return obj
 
 
+def use_nodes(idblock):
+    # Blender 5 creates node trees by default and deprecates use_nodes (removed in 6.0); 4.x still needs it.
+    if bpy.app.version < (5, 0, 0):
+        idblock.use_nodes = True
+
+
 def look_at(obj, target):
     c = obj.constraints.new("TRACK_TO")
     c.target = target
@@ -51,18 +57,18 @@ sub = hero.modifiers.new("Subdivision", "SUBSURF")
 sub.levels = 2
 sub.render_levels = 3
 mat = bpy.data.materials.new("HeroMetal")
-mat.use_nodes = True
+use_nodes(mat)
 bsdf = mat.node_tree.nodes["Principled BSDF"]
 bsdf.inputs["Base Color"].default_value = (0.55, 0.65, 1.0, 1.0)
 bsdf.inputs["Metallic"].default_value = 1.0
-bsdf.inputs["Roughness"].default_value = 0.18
+bsdf.inputs["Roughness"].default_value = 0.28
 hero.data.materials.append(mat)
 
 # ---- floor -----------------------------------------------------------------------------------
 bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 0, 0))
 floor = bpy.context.active_object
 fmat = bpy.data.materials.new("Floor")
-fmat.use_nodes = True
+use_nodes(fmat)
 fb = fmat.node_tree.nodes["Principled BSDF"]
 fb.inputs["Base Color"].default_value = (0.02, 0.025, 0.04, 1.0)
 fb.inputs["Metallic"].default_value = 0.8
@@ -72,20 +78,20 @@ floor.data.materials.append(fmat)
 # ---- world -----------------------------------------------------------------------------------
 world = bpy.data.worlds.new("World")
 scene.world = world
-world.use_nodes = True
+use_nodes(world)
 bg = world.node_tree.nodes["Background"]
 bg.inputs[0].default_value = (0.01, 0.012, 0.02, 1.0)
 bg.inputs[1].default_value = 1.0
 
 # ---- lights (area lights aimed at the hero) --------------------------------------------------
 for name, loc, energy, color in (
-    ("Key", (4, -4, 6), 900, (1.0, 1.0, 1.0)),
+    ("Key", (4, -5, 5), 1800, (1.0, 1.0, 1.0)),
     ("RimMagenta", (-5, 3, 3), 700, (1.0, 0.18, 0.58)),
     ("RimCyan", (5, 4, 2.5), 700, (0.18, 0.89, 1.0)),
 ):
     data = bpy.data.lights.new(name, "AREA")
     data.energy = energy
-    data.size = 3
+    data.size = 6 if name == "Key" else 3  # a big key reads as a soft highlight across the metal
     data.color = color
     light = link(bpy.data.objects.new(name, data))
     light.location = loc
@@ -95,7 +101,7 @@ for name, loc, energy, color in (
 pivot = link(bpy.data.objects.new("Pivot", None))
 pivot.location = (0, 0, 1.2)
 cam_data = bpy.data.cameras.new("Camera")
-cam_data.lens = 60
+cam_data.lens = 50
 cam = link(bpy.data.objects.new("Camera", cam_data))
 cam.parent = pivot
 cam.location = (0, -7.5, 0.8)
@@ -134,10 +140,10 @@ for kind in ("OPTIX", "CUDA", "HIP", "METAL", "ONEAPI"):
     except TypeError:
         continue
     prefs.get_devices()
-    gpus = [d for d in prefs.devices if d.type != "CPU"]
+    gpus = [d for d in prefs.devices if d.type == kind]  # the list also holds other backends' entries
     if gpus:
         for d in prefs.devices:
-            d.use = d.type != "CPU"
+            d.use = d.type == kind
         scene.cycles.device = "GPU"
         print("Cycles GPU:", kind, [d.name for d in gpus])
         break

@@ -112,7 +112,10 @@ Render hattı ve animasyon yardımcıları `scripts/selftest.mjs` ile test edili
 olmalı (daha kısa görünüm Chrome'u kilitliyor, araç bunu reddeder). `--alpha` sayfa arka planını saydam yapar; Three.js
 sahnesinde de saydam clear color gerekir, başlangıç sahnesinin bloom'u alpha ile henüz denenmedi. Başlangıç sahnesinin görünümü (pozlama, bloom, malzemeler, kamera
 yolu, başlığın okunurluğu) gerçek render'lara bakılarak gözle ayarlandı (Chrome 158, NVIDIA GPU, ANGLE/D3D11). Başka
-GPU'larda ya da yazılım WebGL'inde küçük farklar olabilir; önce birkaç kareye bak. Blender şablonu yazıldığı ortamda
-çalıştırılamadı, ilk çalıştırmayı test olarak gör.
+GPU'larda ya da yazılım WebGL'inde küçük farklar olabilir; önce birkaç kareye bak. Blender şablonu Blender 5.3'te çalışıyor
+(NVIDIA GPU, OptiX ile Cycles; 800x450 ve 24 sample'da kare başına 4-5 sn); çıktısı aşağıda. 4.x için de yazıldı ama
+orada çalıştırılmadı, CPU'ya düşme yolu da denenmedi; yeni bir makinede önce `--frames 2` ile dene.
+
+![Blender şablonunun çıktısı](templates/blender/preview.gif)
 
 Lisans: MIT.

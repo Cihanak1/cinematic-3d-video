@@ -104,7 +104,7 @@ node <skill-dir>/scripts/render.mjs <skill-dir>/templates/smoke-test.html --out 
 
 Use Blender (`references/blender.md`, `templates/blender/render_blender.py`) only when the brief needs what a real-time
 engine cannot fake well: path-traced glass and caustics, volumetric light, subsurface skin, fluid/cloth/smoke
-simulation, or fully photoreal product shots. It is much slower per frame and needs Blender 4+ installed; for
+simulation, or fully photoreal product shots. It is much slower per frame and needs Blender 4+ installed (tested on 5.3); for
 everything else Three.js gets to a good result in a fraction of the time and iterates faster.
 
 ## Reference files

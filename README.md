@@ -42,7 +42,7 @@ Chrome, so it works best in Claude Code or a desktop session with code execution
 | Node.js | 22+ | `winget install OpenJS.NodeJS.LTS` | `brew install node` |
 | ffmpeg | any recent | `winget install Gyan.FFmpeg` | `brew install ffmpeg` |
 | Chrome or Edge | any recent | Edge ships with Windows; Chrome from google.com/chrome | `brew install --cask google-chrome` |
-| Blender (optional) | 4.x | blender.org | blender.org |
+| Blender (optional) | 4.x or 5.x | `winget install BlenderFoundation.Blender` | blender.org |
 
 A GPU is not required but makes rendering much faster. The log prints which WebGL renderer was used.
 
@@ -140,7 +140,11 @@ SVG or a GSAP timeline. Everything animated must be a pure function of `t`. See 
   and no opaque background, and the starter's bloom pass has not been checked with alpha yet. Plain Canvas/WebGL pages
   work (the smoke test is covered by the self-test with `?alpha`).
 - The viewport must be at least 160 px tall; shorter ones make headless Chrome hang, so the renderer refuses them.
-- The Blender template targets Blender 4.x and was not run in the authoring environment; treat the first run as a test.
+- The Blender template runs on Blender 5.3 (Cycles through OptiX on an NVIDIA GPU, about 4-5 s per 800x450 frame at
+  24 samples); below is its unchanged output. It is written for 4.x too, but has not been run there, and the CPU
+  fallback has not been exercised; render `--frames 2` first on a new machine.
+
+  ![Blender template output](templates/blender/preview.gif)
 
 ## License
 

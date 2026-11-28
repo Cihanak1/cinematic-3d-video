@@ -4,9 +4,11 @@ Use this only when the brief needs path-traced realism or physics that a real-ti
 reveals, product spins, abstract motion graphics and fly-throughs the Three.js path is faster to iterate and good enough.
 
 ## Requirements
-Blender 4.x on PATH (`blender --version`), ffmpeg. On the user's machine, Cycles can use an NVIDIA GPU through OptiX.
-Blender is not available in every environment (it is not installed in the one this skill was written in); check
-`blender --version` first and tell the user to install it from blender.org if it is missing.
+Blender 4.x or 5.x on PATH (`blender --version`), ffmpeg. The template has been run on Blender 5.3, where Cycles used an
+NVIDIA GPU through OptiX; it has not been run on 4.x. Blender is not available in every environment; check
+`blender --version` first and tell the user to install it from blender.org (Windows: `winget install BlenderFoundation.Blender`)
+if it is missing. The Windows installer does not add Blender to PATH: call it by its full path, e.g.
+`"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"`.
 
 ## Run
 ```bash
