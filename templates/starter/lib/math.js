@@ -23,7 +23,10 @@ export const ease = {
  * Eased progress of a segment: 0 before `start`, 1 after `start + dur`, eased in between.
  *   scale.setScalar(seg(t, 0.5, 1.2, ease.outBack))   // pops in between 0.5s and 1.7s
  */
-export const seg = (t, start, dur, fn = ease.inOutCubic) => fn(clamp01((t - start) / dur));
+export const seg = (t, start, dur, fn = ease.inOutCubic) =>
+  fn(dur <= 0 ? (t >= start ? 1 : 0) : clamp01((t - start) / dur));
+
+const cloneValue = (v) => (Array.isArray(v) ? [...v] : v);
 
 /**
  * Value at time t from keyframes [[time, value], ...] (times ascending), eased between neighbours.
@@ -31,13 +34,17 @@ export const seg = (t, start, dur, fn = ease.inOutCubic) => fn(clamp01((t - star
  * Holds the first/last value outside the range.
  */
 export function keys(frames, t, fn = ease.inOutCubic) {
-  if (t <= frames[0][0]) return frames[0][1];
+  if (!Array.isArray(frames) || frames.length === 0) {
+    throw new Error('keys() requires at least one keyframe');
+  }
+  if (t <= frames[0][0]) return cloneValue(frames[0][1]);
   const last = frames[frames.length - 1];
-  if (t >= last[0]) return last[1];
+  if (t >= last[0]) return cloneValue(last[1]);
   let i = 0;
   while (i < frames.length - 2 && t > frames[i + 1][0]) i++;
   const [t0, v0] = frames[i], [t1, v1] = frames[i + 1];
-  const k = fn((t - t0) / (t1 - t0));
+  const span = t1 - t0;
+  const k = span <= 0 ? 1 : fn((t - t0) / span);
   return Array.isArray(v0) ? v0.map((a, j) => lerp(a, v1[j], k)) : lerp(v0, v1, k);
 }
 
