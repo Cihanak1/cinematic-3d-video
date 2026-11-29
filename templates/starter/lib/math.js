@@ -3,8 +3,20 @@
 // Rule of thumb: every animated value in a scene is a pure function of time t (seconds).
 // That is what makes frame-by-frame rendering deterministic.
 
-export const clamp01 = (x) => Math.min(1, Math.max(0, x));
+export const clamp = (x, min, max) => (min <= max ? Math.min(max, Math.max(min, x)) : Math.min(min, Math.max(max, x)));
+export const clamp01 = (x) => clamp(x, 0, 1);
 export const lerp = (a, b, t) => a + (b - a) * t;
+
+/** Linearly maps x from [inMin, inMax] to [outMin, outMax], clamped to the target range. */
+export const remap = (x, inMin, inMax, outMin, outMax) =>
+  (inMax === inMin ? outMin : lerp(outMin, outMax, clamp01((x - inMin) / (inMax - inMin))));
+
+/** Hermite smoothstep from edge0 to edge1, clamped to 0..1. */
+export const smoothstep = (edge0, edge1, x) => {
+  if (edge1 === edge0) return x >= edge0 ? 1 : 0;
+  const t = clamp01((x - edge0) / (edge1 - edge0));
+  return t * t * (3 - 2 * t);
+};
 
 /** Easing functions: take progress 0..1, return eased progress 0..1 (outBack/outElastic overshoot on purpose). */
 export const ease = {

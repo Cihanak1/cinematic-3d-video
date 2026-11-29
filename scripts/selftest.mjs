@@ -46,6 +46,18 @@ test('toolchain doctor passes', () => { ok(['--doctor']); });
 test('math helpers', async () => {
   const m = await import(pathToFileURL(path.join(root, 'templates', 'starter', 'lib', 'math.js')));
   for (const [name, fn] of Object.entries(m.ease)) { assert.ok(Math.abs(fn(0)) < 1e-9, `${name}(0)`); assert.ok(Math.abs(fn(1) - 1) < 1e-9, `${name}(1)`); }
+  assert.equal(m.clamp(-2, 0, 10), 0);
+  assert.equal(m.clamp(5, 0, 10), 5);
+  assert.equal(m.clamp(15, 10, 0), 10);
+  assert.equal(m.remap(5, 0, 10, 100, 200), 150);
+  assert.equal(m.remap(-5, 0, 10, 100, 200), 100);
+  assert.equal(m.remap(15, 0, 10, 100, 200), 200);
+  assert.equal(m.remap(5, 2, 2, 100, 200), 100);
+  assert.equal(m.smoothstep(0, 10, -1), 0);
+  assert.equal(m.smoothstep(0, 10, 5), 0.5);
+  assert.equal(m.smoothstep(0, 10, 12), 1);
+  assert.equal(m.smoothstep(2, 2, 2), 1);
+  assert.equal(m.smoothstep(2, 2, 1), 0);
   assert.equal(m.seg(0, 1, 2, m.ease.linear), 0);
   assert.equal(m.seg(2, 1, 2, m.ease.linear), 0.5);
   assert.equal(m.seg(9, 1, 2, m.ease.linear), 1);
