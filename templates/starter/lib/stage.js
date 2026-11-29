@@ -82,7 +82,19 @@ export function createStage({
   }
   composer.addPass(new OutputPass()); // applies tone mapping + sRGB conversion last
 
-  return { THREE, renderer, scene, camera, composer, bloomPass, alpha: transparent, render: () => composer.render() };
+  const resize = () => {
+    const nw = Math.max(1, window.innerWidth), nh = Math.max(1, window.innerHeight);
+    const ndpr = window.devicePixelRatio || 1;
+    camera.aspect = nw / nh;
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(ndpr);
+    renderer.setSize(nw, nh);
+    composer.setPixelRatio(ndpr);
+    composer.setSize(nw, nh);
+  };
+  window.addEventListener('resize', resize);
+
+  return { THREE, renderer, scene, camera, composer, bloomPass, alpha: transparent, resize, render: () => composer.render() };
 }
 
 /**
@@ -92,7 +104,8 @@ export function createStage({
  * Adding ?live to the page URL plays it as a real-time loop in a normal browser tab for previewing.
  */
 export function installTimeline({ duration, update, render }) {
-  const seek = (t) => { update(t); render(); };
+  let lastT = 0;
+  const seek = (t) => { lastT = t; update(t); render(); };
   window.__duration = duration;
   window.seek = seek;
   if (new URLSearchParams(location.search).has('live')) {
@@ -101,6 +114,7 @@ export function installTimeline({ duration, update, render }) {
     requestAnimationFrame(loop);
   } else {
     seek(0); // never leave the first frame black
+    window.addEventListener('resize', () => seek(lastT));
   }
   window.__ready = true;
 }
