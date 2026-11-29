@@ -163,11 +163,30 @@ test('CLI validates numeric and enum options and supports --flag=value', () => {
     [['--gl', 'vulkan'], /--gl must be one of/],
     [['--stills', '0,,2'], /--stills must be/],
     [['--check', '--stills', '0'], /--check cannot be combined with --stills/],
+    [['--size', 'unknown'], /--size must be one of/],
+    [['--size', '0x360'], /--size dimensions must be at least 2/],
+    [['--size', '320x120'], /at least 160/],
+    [['--size', '321x180'], /even numbers/],
   ];
   for (const [args, pattern] of cases) {
     const r = run([smoke, ...args]);
     assert.notEqual(r.code, 0, args.join(' '));
     assert.match(r.out, pattern, args.join(' '));
+  }
+});
+
+test('--size presets and WxH set output dimensions and allow --width/--height overrides', () => {
+  const checks = [
+    [['--size', '400x200'], 400, 200],
+    [['--size', '720p'], 1280, 720],
+    [['--size', 'vertical', '--width', '360'], 360, 1920],
+  ];
+  for (const [idx, [args, ew, eh]] of checks.entries()) {
+    const outDir = path.join(tmp, `size-${idx}`);
+    ok([smoke, '--stills', '0', '--out', outDir, ...args]);
+    const png = fs.readFileSync(path.join(outDir, 'frame_000.00s.png'));
+    assert.equal(png.readUInt32BE(16), ew, args.join(' '));
+    assert.equal(png.readUInt32BE(20), eh, args.join(' '));
   }
 });
 

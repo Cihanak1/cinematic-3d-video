@@ -19,6 +19,7 @@
  *
  * Options
  *   --width 1920 --height 1080   output size in pixels (both must be even)
+ *   --size 1080p                 preset (720p, 1080p, 4k, vertical, reels, shorts, square) or WxH
  *   --fps 30                     frames per second
  *   --duration 8                 seconds; default is window.__duration set by the scene
  *   --start 0 --end 4            render only a time range (seconds)
@@ -83,6 +84,32 @@ function parseNumberOpt(val, fallback, flag, { min = -Infinity, max = Infinity, 
   if (exclusiveMin ? n <= min : n < min) die(`${flag} must be ${exclusiveMin ? 'greater than' : 'at least'} ${min} (got ${n})`);
   if (n > max) die(`${flag} must be at most ${max} (got ${n})`);
   return n;
+}
+
+const SIZE_PRESETS = {
+  '720p': [1280, 720],
+  '1080p': [1920, 1080],
+  '4k': [3840, 2160],
+  vertical: [1080, 1920],
+  reels: [1080, 1920],
+  shorts: [1080, 1920],
+  square: [1080, 1080],
+};
+
+function parseSizeOpt(val) {
+  if (val === undefined) return [1920, 1080];
+  if (val === true || String(val).trim() === '') {
+    die(`--size requires a preset (${Object.keys(SIZE_PRESETS).join(', ')}) or WxH (e.g. 1280x720)`);
+  }
+  const key = String(val).trim().toLowerCase();
+  if (Object.hasOwn(SIZE_PRESETS, key)) return SIZE_PRESETS[key];
+  const m = /^(\d+)x(\d+)$/.exec(key);
+  if (m) {
+    const w = Number(m[1]), h = Number(m[2]);
+    if (w < 2 || h < 2) die(`--size dimensions must be at least 2 (got "${val}")`);
+    return [w, h];
+  }
+  die(`--size must be one of ${Object.keys(SIZE_PRESETS).join(', ')} or WxH (got "${val}")`);
 }
 
 // ---------------------------------------------------------------- static server
@@ -426,8 +453,9 @@ async function main() {
     return;
   }
 
-  const width = parseNumberOpt(o.width, 1920, '--width', { min: 2, integer: true });
-  const height = parseNumberOpt(o.height, 1080, '--height', { min: 2, integer: true });
+  const [presetW, presetH] = parseSizeOpt(o.size);
+  const width = parseNumberOpt(o.width, presetW, '--width', { min: 2, integer: true });
+  const height = parseNumberOpt(o.height, presetH, '--height', { min: 2, integer: true });
   const fps = parseNumberOpt(o.fps, 30, '--fps', { min: 0, exclusiveMin: true });
   const scale = parseNumberOpt(o.scale, 1, '--scale', { min: 0, exclusiveMin: true });
   if (width % 2 || height % 2) die('--width and --height must be even numbers (required by yuv420p/H.264)');
