@@ -20,17 +20,29 @@ export { THREE };
  */
 export function createStage({
   background = 0x05060a,
+  alpha = new URLSearchParams(location.search).has('alpha'),
   fov = 40,
   exposure = 1.0,
   envIntensity = 0.6,
   bloom = { strength: 0.8, radius: 0.6, threshold: 0.85 }, // set to null to disable
   maxHDR = 16, // brightest value that reaches the bloom; set to null to disable
 } = {}) {
+  const transparent = Boolean(alpha || background === null);
   const w = window.innerWidth, h = window.innerHeight, dpr = window.devicePixelRatio || 1;
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    preserveDrawingBuffer: true,
+    powerPreference: 'high-performance',
+    alpha: transparent,
+  });
   renderer.setPixelRatio(dpr);
   renderer.setSize(w, h);
+  if (transparent) {
+    renderer.setClearColor(0x000000, 0);
+    document.documentElement.style.background = 'transparent';
+    document.body.style.background = 'transparent';
+  }
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = exposure;
   renderer.shadowMap.enabled = true;
@@ -38,7 +50,7 @@ export function createStage({
   document.body.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(background);
+  if (!transparent) scene.background = new THREE.Color(background);
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = envIntensity;
@@ -50,8 +62,10 @@ export function createStage({
   composer.setPixelRatio(dpr);
   composer.setSize(w, h);
   composer.addPass(new RenderPass(scene, camera));
+  // UnrealBloomPass blends additively with alpha=1.0, turning empty background opaque; skip bloom in alpha mode.
+  const useBloom = bloom && !transparent;
   let bloomPass = null;
-  if (bloom && maxHDR) {
+  if (useBloom && maxHDR) {
     // A one-pixel specular highlight can be hundreds of times brighter than 1.0 (glancing angles on clearcoat);
     // the bloom blurs it into a visible square "firefly". Tone mapping makes 16 and 200 look the same white,
     // so clamping here only changes the glow.
@@ -62,13 +76,13 @@ export function createStage({
         + 'void main() { vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(min(c.rgb, vec3(maxHDR)), c.a); }',
     }));
   }
-  if (bloom) {
+  if (useBloom) {
     bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), bloom.strength, bloom.radius, bloom.threshold);
     composer.addPass(bloomPass);
   }
   composer.addPass(new OutputPass()); // applies tone mapping + sRGB conversion last
 
-  return { THREE, renderer, scene, camera, composer, bloomPass, render: () => composer.render() };
+  return { THREE, renderer, scene, camera, composer, bloomPass, alpha: transparent, render: () => composer.render() };
 }
 
 /**
