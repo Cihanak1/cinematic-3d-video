@@ -167,12 +167,17 @@ test('CLI validates numeric and enum options and supports --flag=value', () => {
     [['--size', '0x360'], /--size dimensions must be at least 2/],
     [['--size', '320x120'], /at least 160/],
     [['--size', '321x180'], /even numbers/],
+    [['--widht', '1280'], /Unknown option --widht \(did you mean --width\?\)/],
+    [['--not-a-flag'], /Unknown option --not-a-flag/],
   ];
   for (const [args, pattern] of cases) {
     const r = run([smoke, ...args]);
     assert.notEqual(r.code, 0, args.join(' '));
     assert.match(r.out, pattern, args.join(' '));
   }
+  const badChrome = run(['--doctor'], { env: { ...process.env, CHROME_PATH: path.join(tmp, 'missing-chrome.exe') } });
+  assert.notEqual(badChrome.code, 0);
+  assert.match(badChrome.out, /CHROME_PATH does not exist/);
 });
 
 test('--size presets and WxH set output dimensions and allow --width/--height overrides', () => {
