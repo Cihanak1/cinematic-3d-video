@@ -46,12 +46,13 @@ node <skill-dir>/scripts/render.mjs <skill-dir>/templates/smoke-test.html --out 
    an HTML title overlay and the timeline hook. Replace the hero object, palette, camera path and text; keep the plumbing.
 3. **Verify the contract and look at stills before rendering video.** Run `--check` first to confirm WebGL,
    `window.__ready`, `window.seek(t)`, and zero console/network errors without encoding, then render a handful of
-   frames at full size at the busiest moments and open them (Read the PNGs):
+   frames at the busiest moments as one contact sheet:
    ```bash
    node <skill-dir>/scripts/render.mjs my-video/index.html --check
-   node <skill-dir>/scripts/render.mjs my-video/index.html --stills 0,2,4,6,7.5 --out my-video/stills
+   node <skill-dir>/scripts/render.mjs my-video/index.html --stills 0,2,4,6,7.5 --sheet --out my-video/stills
    ```
-   Add `--sheet` to get all stills in one `sheet.png` (labelled with their times) and look at that single image.
+   Read only `sheet.png` (all stills in one image, labelled with their times): it costs far fewer tokens than five
+   full-size PNGs. Open a single full-size still from the same folder only to judge fine detail such as small text.
    Fix composition, exposure, colour and text legibility here. A still takes a second or two; a full render takes minutes.
 4. **Render once.** Pick the settings, then render the whole video:
    ```bash
