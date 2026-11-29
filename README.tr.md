@@ -10,6 +10,8 @@ Claude'a **3D animasyon tarzı videolar** (logo/başlık açılışları, ürün
 turları) yapmayı öğreten bir skill. Claude kodla bir Three.js sahnesi yazar, sahne headless Chrome'da kare kare
 render edilir ve ffmpeg ile MP4'e çevrilir. Fotogerçekçi işler için Blender yolu da eklidir.
 
+English: [README.md](README.md)
+
 ```
 sahne.html (Three.js)  --window.seek(t)-->  scripts/render.mjs  -->  headless Chrome  -->  ffmpeg  -->  video.mp4
 ```
@@ -22,12 +24,15 @@ ve ağır sahneler bile takılmadan çıkar. npm bağımlılığı yoktur; Node 
 **Claude Code:**
 
 ```powershell
+# macOS / Linux
+git clone https://github.com/cumalibilgic/cinematic-3d-video ~/.claude/skills/cinematic-3d-video
 # Windows (PowerShell)
 git clone https://github.com/cumalibilgic/cinematic-3d-video "$env:USERPROFILE\.claude\skills\cinematic-3d-video"
 ```
 
 **Claude.ai / masaüstü uygulaması:** `cinematic-3d-video` klasörünü zipleyip *Ayarlar, Yetenekler (Skills)* bölümünden
 yükle. Skill'in Node, ffmpeg ve Chrome çalıştırabilen bir oturumda olması gerekir (en rahatı Claude Code).
+Zip'in içinde, `SKILL.md` dosyasını barındıran `cinematic-3d-video` klasörü olmalı.
 
 **Gereksinimler (Windows):**
 
@@ -37,6 +42,12 @@ winget install Gyan.FFmpeg
 ```
 
 Kurulumdan sonra yeni bir terminal aç. Chrome veya Edge kuruluysa otomatik bulunur.
+
+**Gereksinimler (macOS):** `brew install node ffmpeg` ve `brew install --cask google-chrome`.
+
+Node.js 22+ gerekir; ffmpeg ve Chrome/Edge'in güncel bir sürümü yeterlidir. Blender isteğe bağlıdır (4.x ya da 5.x;
+Windows'ta `winget install BlenderFoundation.Blender`, macOS'ta blender.org). GPU şart değildir ama render'ı çok
+hızlandırır; log hangi WebGL renderer'ın kullanıldığını yazar.
 
 ## Hızlı başlangıç
 
@@ -94,6 +105,8 @@ edilir. Sahnenin başka sitelerden indirdiği diğer her şey (yazı tipleri, mo
 node scripts\selftest.mjs     # yaklaşık 2 dakika; Node, ffmpeg ve Chrome yeterli, internet gerekmez
 ```
 
+Gerçek videolar render eder ve kare sayılarını, hareket bulanıklığını, paralel worker'ları, saydam WebM'i, sesin
+eklenmesini ve analiz edilen ses şiddetini, kontak sayfasını, çevrimdışı önbelleği ve hata durumlarını kontrol eder.
 GitHub Actions bunu her push'ta çalıştırır ve başlangıç sahnesini de render edip karelerini (stills) çıktı olarak ekler.
 
 Ya da doğrudan Claude'a söyle: *"'AURORA' için 10 saniyelik, parlayan halkalı, yavaş kamera dönüşlü sinematik 3D intro
@@ -115,6 +128,12 @@ yap, dikey 1080x1920."*
   `node scripts\render.mjs examples\title-reveal\index.html --root . --out baslik.mp4`
   `node scripts\render.mjs examples\audio-reactive\index.html --root . --audio muzik.mp3 --out pulse.mp4`
 
+## Tek paragrafta sayfa sözleşmesi
+
+`window.seek(t)` fonksiyonunu tanımlayan (`t` saniyesindeki kareyi senkron olarak çizer), `window.__duration` değerini
+veren ve `window.__ready = true` yapan her web sayfası render edilebilir; Three.js, düz WebGL, Canvas, SVG ya da GSAP
+timeline fark etmez. Hareket eden her şey `t`'nin saf bir fonksiyonu olmalı. Ayrıntılar: `references/contract.md`.
+
 ## Durum
 
 Render hattı ve animasyon yardımcıları `scripts/selftest.mjs` ile test ediliyor (CI'da da çalışır). Yükseklik en az 160 px
@@ -126,6 +145,9 @@ yolu, başlığın okunurluğu) gerçek render'lara bakılarak gözle ayarlandı
 GPU'larda ya da yazılım WebGL'inde küçük farklar olabilir; önce birkaç kareye bak. Blender şablonu Blender 5.3'te çalışıyor
 (NVIDIA GPU, OptiX ile Cycles; 800x450 ve 24 sample'da kare başına 4-5 sn); çıktısı aşağıda. 4.x için de yazıldı ama
 orada çalıştırılmadı, CPU'ya düşme yolu da denenmedi; yeni bir makinede önce `--frames 2` ile dene.
+
+Hareket bulanıklığı render süresini `--blur` değeri kadar katlar (sadece son render'da kullan); bulanıklık gamma
+uzayında ortalanır, tipik hareketler için bu yeterlidir.
 
 ![Blender şablonunun çıktısı](templates/blender/preview.gif)
 
