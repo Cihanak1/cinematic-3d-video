@@ -162,6 +162,7 @@ test('CLI validates numeric and enum options and supports --flag=value', () => {
     [['--duration', '0'], /--duration must be greater than 0/],
     [['--gl', 'vulkan'], /--gl must be one of/],
     [['--stills', '0,,2'], /--stills must be/],
+    [['--check', '--stills', '0'], /--check cannot be combined with --stills/],
   ];
   for (const [args, pattern] of cases) {
     const r = run([smoke, ...args]);
@@ -187,6 +188,28 @@ test('--serve validates --port and reports EADDRINUSE cleanly', async () => {
   } finally {
     await new Promise((resolve) => blocker.close(resolve));
   }
+});
+
+test('--check verifies valid scenes and fails on contract or page errors', () => {
+  const good = ok([smoke, '--check', ...SIZE]);
+  assert.match(good, /OK\s+WebGL:/);
+  assert.match(good, /OK\s+Contract:/);
+  assert.match(good, /OK\s+No page errors/);
+
+  const noSeek = writeScene('check-no-seek', '<!doctype html><script>window.__duration=1;window.__ready=true;</script>');
+  const r1 = run([noSeek, '--check', ...SIZE]);
+  assert.notEqual(r1.code, 0);
+  assert.match(r1.out, /window\.seek/);
+
+  const throwsInSeek = writeScene('check-throw', '<!doctype html><script>window.__duration=1;window.seek=(t)=>{if(t>0)throw new Error("boom")};window.__ready=true;</script>');
+  const r2 = run([throwsInSeek, '--check', ...SIZE]);
+  assert.notEqual(r2.code, 0);
+  assert.match(r2.out, /boom/);
+
+  const logsErr = writeScene('check-console-err', '<!doctype html><script>console.error("bad asset");window.__duration=1;window.seek=()=>{};window.__ready=true;</script>');
+  const r3 = run([logsErr, '--check', ...SIZE]);
+  assert.notEqual(r3.code, 0);
+  assert.match(r3.out, /bad asset/);
 });
 
 test('--audio: envelope reaches the page and the track is muxed (and offset by --start)', () => {

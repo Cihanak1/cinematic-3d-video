@@ -11,6 +11,7 @@
  *
  * Usage
  *   node render.mjs --doctor                              check the local toolchain
+ *   node render.mjs scene.html --check                    verify scene contract and WebGL without rendering
  *   node render.mjs scene.html --out video.mp4 [options]      render a video
  *   node render.mjs scene.html --stills 0,2.5,5 --out stills  render PNG stills for a quick look
  *   node render.mjs scene.html --serve [--port 5173]           just serve the folder for live preview
@@ -346,19 +347,24 @@ async function openSession(chromePath, { software, width, height, scale, verbose
   if (audio) await S('Page.addScriptToEvaluateOnNewDocument', { source: `window.__audio = ${JSON.stringify(audio)};` });
   if (cache) await enableCache(cdp, S, sessionId, cache);
   const urls = new Map();
+  const errors = [];
+  const logErr = (tag, detail) => {
+    console.error(`\n[${tag}] ${detail}`);
+    errors.push(`${tag}: ${detail}`);
+  };
   cdp.on((m) => {
     if (m.sessionId !== sessionId) return;
     // Failed script/module/asset loads (e.g. the CDN is unreachable) are the most common reason a scene never becomes ready.
     if (m.method === 'Network.requestWillBeSent') urls.set(m.params.requestId, m.params.request.url);
-    else if (m.method === 'Network.loadingFailed' && !m.params.canceled) console.error(`\n[load failed] ${urls.get(m.params.requestId) || ''} (${m.params.errorText})`);
-    else if (m.method === 'Network.responseReceived' && m.params.response.status >= 400 && !m.params.response.url.endsWith('/favicon.ico')) console.error(`\n[load failed] ${m.params.response.url} (HTTP ${m.params.response.status})`);
-    else if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error' && !(m.params.entry.url || '').endsWith('/favicon.ico')) console.error('\n[page log]', m.params.entry.text, m.params.entry.url || '');
+    else if (m.method === 'Network.loadingFailed' && !m.params.canceled) logErr('load failed', `${urls.get(m.params.requestId) || ''} (${m.params.errorText})`);
+    else if (m.method === 'Network.responseReceived' && m.params.response.status >= 400 && !m.params.response.url.endsWith('/favicon.ico')) logErr('load failed', `${m.params.response.url} (HTTP ${m.params.response.status})`);
+    else if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error' && !(m.params.entry.url || '').endsWith('/favicon.ico')) logErr('page log', `${m.params.entry.text} ${m.params.entry.url || ''}`.trim());
     if (m.method === 'Runtime.exceptionThrown') {
       const d = m.params.exceptionDetails;
-      console.error('\n[page error]', d.exception?.description || d.text);
+      logErr('page error', d.exception?.description || d.text);
     } else if (m.method === 'Runtime.consoleAPICalled') {
       const text = m.params.args.map((a) => a.value ?? a.description ?? '').join(' ');
-      if (m.params.type === 'error') console.error('\n[page console.error]', text);
+      if (m.params.type === 'error') logErr('page console.error', text);
       else if (m.params.type === 'warning' && verbose) console.error('[page warn]', text);
       else if (verbose) console.error('[page]', text);
     }
@@ -369,7 +375,7 @@ async function openSession(chromePath, { software, width, height, scale, verbose
     await new Promise((r) => setTimeout(r, 300));
     try { fs.rmSync(chrome.userDir, { recursive: true, force: true }); } catch { /* chrome may still hold files */ }
   };
-  return { S, close };
+  return { S, close, errors };
 }
 
 async function evaluate(S, expression) {
@@ -435,10 +441,12 @@ async function main() {
     stills = parts.map(Number);
     if (stills.some((n) => !Number.isFinite(n) || n < 0)) die('--stills must be a comma-separated list of non-negative seconds, e.g. 0,2.5,5');
   }
+  const check = !!o.check;
+  if (check && stills) die('--check cannot be combined with --stills');
   const alpha = !!o.alpha;
   const out = o.out && o.out !== true ? o.out : (stills ? 'stills' : alpha ? 'out.webm' : 'out.mp4');
   const ext = path.extname(out).toLowerCase();
-  if (!stills && alpha && !['.webm', '.mov'].includes(ext)) die('--alpha needs an output ending in .webm (VP9) or .mov (ProRes 4444), e.g. --out logo.webm');
+  if (!stills && !check && alpha && !['.webm', '.mov'].includes(ext)) die('--alpha needs an output ending in .webm (VP9) or .mov (ProRes 4444), e.g. --out logo.webm');
   const usePng = !!o.png || alpha;
   const blur = parseNumberOpt(o.blur, 1, '--blur', { min: 1, integer: true });
   const shutter = parseNumberOpt(o.shutter, 0.5, '--shutter', { min: 0, exclusiveMin: true });
@@ -458,7 +466,7 @@ async function main() {
   const chromePath = findChrome();
   if (!chromePath) die('Chrome/Edge not found. Install Google Chrome or set CHROME_PATH to its executable.');
   // Without this check a missing ffmpeg shows up as a render that never finishes (nothing drains the pipe).
-  if ((!stills || o.sheet || audioFile) && !which('ffmpeg')) die('ffmpeg not found on PATH. Install it (see README.md) and open a new terminal; `--doctor` checks the toolchain.');
+  if (((!stills && !check) || o.sheet || audioFile) && !which('ffmpeg')) die('ffmpeg not found on PATH. Install it (see README.md) and open a new terminal; `--doctor` checks the toolchain.');
 
   const { server, port } = await startServer(root);
   const origin = `http://127.0.0.1:${port}`;
@@ -467,7 +475,7 @@ async function main() {
     : { dir: o['cache-dir'] && o['cache-dir'] !== true ? path.resolve(o['cache-dir']) : path.join(os.homedir(), '.cache', 'cinematic-3d-video'), origin };
 
   const sessions = [];
-  const workDir = stills ? null : `${path.resolve(out)}.work`;
+  const workDir = stills || check ? null : `${path.resolve(out)}.work`;
   try {
     let software = mode === 'software';
     const open = async (sw, audio) => {
@@ -518,6 +526,20 @@ async function main() {
       await closeAll();
       probe = await open(software, a);
       await prepare(probe.S);
+    }
+
+    if (check) {
+      const mid = (t0 + t1) / 2;
+      await evaluate(probe.S, `window.seek(${t0});`);
+      await evaluate(probe.S, `window.seek(${mid});`);
+      if (probe.errors.length) {
+        die(`scene reported ${probe.errors.length} error(s):\n  - ${probe.errors.join('\n  - ')}`);
+      }
+      console.log(`OK  WebGL: ${glName}`);
+      console.log(`OK  Contract: window.__ready = true, window.seek(t) verified at ${t0}s and ${mid.toFixed(2)}s`);
+      console.log(`OK  Duration: ${(t1 - t0).toFixed(2)}s (${t0}s..${t1}s)`);
+      console.log('OK  No page errors or failed loads');
+      return;
     }
 
     const grab = async (S, t) => {
