@@ -39,8 +39,10 @@ that uses them needs internet.
 - 4K: `--width 3840 --height 2160` works if the GPU has the memory; first test a still at that size.
 - Vertical: `--width 1080 --height 1920`. Make the scene respond to aspect ratio (`camera.aspect = w/h` is set from `innerWidth/innerHeight`; widen the FOV or pull the camera back for portrait).
 - Transparent video: `--alpha --out clip.webm` (VP9) or `clip.mov` (ProRes 4444). The page itself must be transparent:
-  Three.js needs `new WebGLRenderer({ alpha: true })`, no `scene.background`, and `html, body { background: transparent }`.
-  The starter's bloom/OutputPass chain has not been verified with alpha; if edges look wrong, render without bloom.
+  `createStage({ alpha: true })` (or passing `--query alpha` to the starter) enables WebGL alpha, clears to transparent,
+  omits `scene.background`, sets `html, body { background: transparent }`, and skips `UnrealBloomPass` (which writes
+  opaque alpha). For custom Three.js stages, configure `new WebGLRenderer({ alpha: true })`, no `scene.background`, and
+  `html, body { background: transparent }` without bloom.
 - Viewports shorter than about 160 px make headless Chrome stop answering screenshot requests. The renderer refuses
   `--height` below 160 (and a screenshot that takes over 60 s aborts with a message instead of hanging).
 

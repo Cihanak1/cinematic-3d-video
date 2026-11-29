@@ -125,6 +125,16 @@ test('--alpha writes a transparent WebM', { skip: !hasEncoder('libvpx-vp9') }, (
   assert.equal(px(160, 90)[3], 255, 'centre of the cube is opaque');
 });
 
+test('starter --alpha --query alpha preserves transparent background', () => {
+  const starter = path.join(tmp, 'starter-alpha');
+  fs.cpSync(path.join(root, 'templates', 'starter'), starter, { recursive: true });
+  const outDir = path.join(tmp, 'starter-alpha-stills');
+  ok([path.join(starter, 'index.html'), '--stills', '3', '--alpha', '--query', 'alpha', '--out', outDir, ...SIZE]);
+  const px = firstFrameRGBA(path.join(outDir, 'frame_003.00s.png'), 320, 180);
+  assert.equal(px(2, 2)[3], 0, 'corner is transparent');
+  assert.equal(px(160, 90)[3], 255, 'centre of the hero is opaque');
+});
+
 test('--alpha rejects an mp4 output', () => {
   const r = run([smoke, '--out', path.join(tmp, 'x.mp4'), '--alpha', ...SIZE]);
   assert.notEqual(r.code, 0);

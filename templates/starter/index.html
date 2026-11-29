@@ -34,7 +34,7 @@ const DURATION = 8; // seconds
 
 const stage = createStage({ background: 0x04050a, envIntensity: 0.3, bloom: { strength: 0.6, radius: 0.4, threshold: 1.1 } });
 const { scene, camera } = stage;
-scene.fog = new THREE.FogExp2(0x04050a, 0.045);
+if (!stage.alpha) scene.fog = new THREE.FogExp2(0x04050a, 0.045);
 
 // ---- hero object: glossy metal torus knot -------------------------------------------------
 const hero = new THREE.Mesh(
@@ -57,14 +57,16 @@ const rings = [0, 1, 2].map((i) => {
 });
 
 // ---- reflective floor ------------------------------------------------------------------------
-const floor = new THREE.Mesh(
-  new THREE.CircleGeometry(40, 96),
-  new THREE.MeshStandardMaterial({ color: 0x05060c, metalness: 0.5, roughness: 0.55 })
-);
-floor.rotation.x = -Math.PI / 2;
-floor.position.y = -2.1;
-floor.receiveShadow = true;
-scene.add(floor);
+if (!stage.alpha) {
+  const floor = new THREE.Mesh(
+    new THREE.CircleGeometry(40, 96),
+    new THREE.MeshStandardMaterial({ color: 0x05060c, metalness: 0.5, roughness: 0.55 })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -2.1;
+  floor.receiveShadow = true;
+  scene.add(floor);
+}
 
 // ---- lights: key (shadow) + two coloured rim lights ----------------------------------------
 const key = new THREE.DirectionalLight(0xffffff, 1.6);
