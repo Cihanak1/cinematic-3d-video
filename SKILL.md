@@ -44,9 +44,11 @@ node <skill-dir>/scripts/render.mjs <skill-dir>/templates/smoke-test.html --out 
 2. **Start from the starter.** Copy `templates/starter/` into the working directory (`cp -r`) and edit `index.html`.
    It already has the renderer, tone mapping, studio reflections, bloom, shadows, seeded particles, a camera path,
    an HTML title overlay and the timeline hook. Replace the hero object, palette, camera path and text; keep the plumbing.
-3. **Look at stills before rendering video.** Render a handful of frames at full size at the busiest moments and
-   open them (Read the PNGs):
+3. **Verify the contract and look at stills before rendering video.** Run `--check` first to confirm WebGL,
+   `window.__ready`, `window.seek(t)`, and zero console/network errors without encoding, then render a handful of
+   frames at full size at the busiest moments and open them (Read the PNGs):
    ```bash
+   node <skill-dir>/scripts/render.mjs my-video/index.html --check
    node <skill-dir>/scripts/render.mjs my-video/index.html --stills 0,2,4,6,7.5 --out my-video/stills
    ```
    Add `--sheet` to get all stills in one `sheet.png` (labelled with their times) and look at that single image.
