@@ -588,9 +588,8 @@ async function main() {
     if (cleaned) return;
     cleaned = true;
     for (const c of children) { try { c.kill(); } catch { /* already exited */ } }
-    while (sessions.length) {
-      try { await sessions.pop().close(); } catch { /* ignore */ }
-    }
+    // Close every browser at once; each close() waits 300 ms for Chrome to release its profile folder.
+    await Promise.all(sessions.splice(0).map((s) => s.close().catch(() => { /* ignore */ })));
     try { server.close(); } catch { /* ignore */ }
     if (workDir) { try { fs.rmSync(workDir, { recursive: true, force: true }); } catch { /* ignore */ } }
   };
@@ -759,9 +758,16 @@ async function main() {
       if (code !== 0) die(`ffmpeg exited with code ${code}`);
     };
 
-    // Extra Chrome instances for --workers; each renders one contiguous block of frames.
-    const pool = [probe];
-    for (let k = 1; k < nWorkers; k++) { const s = await open(software, audio); await prepare(s.S); pool.push(s); }
+    // Extra Chrome instances for --workers, started together; each renders one contiguous block of frames.
+    // allSettled, so a failed start never leaves another instance launching after cleanup has run.
+    const launches = await Promise.allSettled(Array.from({ length: nWorkers - 1 }, async () => {
+      const s = await open(software, audio);
+      await prepare(s.S);
+      return s;
+    }));
+    const failed = launches.find((r) => r.status === 'rejected');
+    if (failed) throw failed.reason;
+    const pool = [probe, ...launches.map((r) => r.value)];
     console.error(`Rendering ${total} frames (${t0}s to ${(t0 + total / fps).toFixed(2)}s) at ${width}x${height}${scale !== 1 ? ` (captured at ${scale}x)` : ''}, ${fps} fps`
       + `${blur > 1 ? `, motion blur x${blur}` : ''}${nWorkers > 1 ? `, ${nWorkers} workers` : ''}${alpha ? ', alpha' : ''}`);
 
