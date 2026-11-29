@@ -59,7 +59,7 @@ node <skill-dir>/scripts/render.mjs <skill-dir>/templates/smoke-test.html --out 
    ```
    `--scale 2` renders at 2x and downsamples, which removes shimmering edges (worth it for the final render only).
    Final-render extras: `--blur 8` for motion blur on fast moves (multiplies render time by 8), `--workers 4` to split the
-   frames over parallel Chrome instances (about 2x faster even with a GPU; beyond 4, each extra Chrome mostly adds start-up time).
+   frames over parallel Chrome instances (use about as many as CPU cores, mainly helps without a GPU).
    Long renders belong in the background with progress polled, so the user is never left staring at a silent terminal.
 5. **Verify the file, not the log.** `ffprobe` for duration, size and fps; pull two or three frames out of the MP4
    (`ffmpeg -ss 3 -i video.mp4 -frames:v 1 check.png`) and look at them. Then hand over the MP4 plus the scene
