@@ -221,6 +221,49 @@ test('--serve validates --port and reports EADDRINUSE cleanly', async () => {
   }
 });
 
+test('--serve serves media MIME types and HTTP Range requests', async () => {
+  const dir = path.join(tmp, 'serve-range');
+  fs.mkdirSync(dir, { recursive: true });
+  const scene = path.join(dir, 'index.html');
+  fs.writeFileSync(scene, '<!doctype html><h1>ok</h1>');
+  fs.writeFileSync(path.join(dir, 'clip.mp4'), '0123456789');
+  fs.writeFileSync(path.join(dir, 'mesh.bin'), 'abcd');
+  const srv = spawn(process.execPath, [render, scene, '--serve', '--port', '0'], { stdio: ['ignore', 'pipe', 'pipe'] });
+  try {
+    const port = await new Promise((resolve, reject) => {
+      let buf = '';
+      const timer = setTimeout(() => reject(new Error('serve did not print URL')), 10000);
+      srv.stdout.on('data', (d) => {
+        buf += d;
+        const m = /http:\/\/localhost:(\d+)\//.exec(buf);
+        if (m) { clearTimeout(timer); resolve(Number(m[1])); }
+      });
+      srv.on('exit', (c) => { clearTimeout(timer); reject(new Error(`serve exited ${c}`)); });
+    });
+    const full = await fetch(`http://127.0.0.1:${port}/clip.mp4`);
+    assert.equal(full.status, 200);
+    assert.equal(full.headers.get('content-type'), 'video/mp4');
+    assert.equal(full.headers.get('accept-ranges'), 'bytes');
+    assert.equal(await full.text(), '0123456789');
+
+    const part = await fetch(`http://127.0.0.1:${port}/clip.mp4`, { headers: { Range: 'bytes=2-5' } });
+    assert.equal(part.status, 206);
+    assert.equal(part.headers.get('content-range'), 'bytes 2-5/10');
+    assert.equal(await part.text(), '2345');
+
+    const oob = await fetch(`http://127.0.0.1:${port}/clip.mp4`, { headers: { Range: 'bytes=99-' } });
+    assert.equal(oob.status, 416);
+    assert.equal(oob.headers.get('content-range'), 'bytes */10');
+
+    const bin = await fetch(`http://127.0.0.1:${port}/mesh.bin`);
+    assert.equal(bin.status, 200);
+    assert.equal(bin.headers.get('content-type'), 'application/octet-stream');
+  } finally {
+    srv.kill();
+    await new Promise((resolve) => srv.once('exit', resolve));
+  }
+});
+
 test('--check verifies valid scenes and fails on contract or page errors', () => {
   const good = ok([smoke, '--check', ...SIZE]);
   assert.match(good, /OK\s+WebGL:/);
