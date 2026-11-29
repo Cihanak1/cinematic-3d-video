@@ -192,6 +192,23 @@ test('CLI validates numeric and enum options and supports --flag=value', () => {
   assert.match(badChrome.out, /CHROME_PATH does not exist/);
 });
 
+test('switches before the scene path do not swallow it; a missing scene fails', () => {
+  // --check / --verbose / --sheet take no value, so the next argument is still the scene
+  assert.match(ok(['--check', smoke, ...SIZE]), /OK\s+Contract:/);
+  assert.match(ok(['--verbose', '--check', smoke, ...SIZE]), /OK\s+Contract:/);
+  const d = path.join(tmp, 'switch-first');
+  ok(['--sheet', smoke, '--stills', '0,0.5', '--out', d, ...SIZE]);
+  assert.ok(fs.existsSync(path.join(d, 'sheet.png')), 'sheet.png written');
+  for (const args of [[], ['--check'], ['--alpha', '--out', path.join(tmp, 'x.webm')], ['--out', path.join(tmp, 'x.mp4')]]) {
+    const r = run(args);
+    assert.notEqual(r.code, 0, args.join(' ') || '(no arguments)');
+    assert.match(r.out, /no scene file given/, args.join(' ') || '(no arguments)');
+  }
+  const help = run(['--help']);
+  assert.equal(help.code, 0, help.out);
+  assert.match(help.out, /Usage/);
+});
+
 test('--size presets and WxH set output dimensions and allow --width/--height overrides', () => {
   const checks = [
     [['--size', '400x200'], 400, 200],
