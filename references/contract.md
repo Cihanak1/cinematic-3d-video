@@ -30,6 +30,12 @@ dependency-free WebGL example).
 
 - Pure function of `t`: the same `t` always gives the same image. Derive positions, rotations, opacity, light
   intensity and camera from `t` with helpers like `seg()` and `keys()` (`templates/starter/lib/math.js`).
+  The same file has three smaller helpers:
+  - `clamp(x, min, max)` limits `x` to the range (bounds given in either order work).
+  - `remap(x, inMin, inMax, outMin, outMax)` maps `x` linearly from one range to another, clamped to the target range;
+    if `inMin === inMax` it returns `outMin`.
+  - `smoothstep(edge0, edge1, x)` is 0 at `edge0`, 1 at `edge1` and eases smoothly (Hermite) in between, clamped
+    outside; with equal edges it steps from 0 to 1 at `edge0`.
 - Canvas/WebGL contexts need `preserveDrawingBuffer: true`; the screenshot is taken after `seek` returns, and without
   it some drivers present an empty buffer.
 - Render with `devicePixelRatio` (e.g. `renderer.setPixelRatio(devicePixelRatio)`); `--scale 2` relies on it for supersampling.
