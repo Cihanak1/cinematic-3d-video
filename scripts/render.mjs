@@ -51,6 +51,35 @@ import path from 'node:path';
 import os from 'node:os';
 import { once } from 'node:events';
 
+const KNOWN_FLAGS = new Set([
+  'doctor', 'help', 'root', 'serve', 'port', 'size', 'width', 'height', 'fps', 'scale',
+  'stills', 'sheet', 'check', 'alpha', 'out', 'png', 'blur', 'shutter', 'workers',
+  'timeout', 'crf', 'preset', 'start', 'end', 'duration', 'gl', 'audio', 'query',
+  'cache', 'no-cache', 'cache-dir', 'verbose',
+]);
+
+function closestFlag(name) {
+  let best = null, bestDist = 4;
+  for (const flag of KNOWN_FLAGS) {
+    const dp = Array.from({ length: name.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= flag.length; j++) dp[0][j] = j;
+    for (let i = 1; i <= name.length; i++) {
+      for (let j = 1; j <= flag.length; j++) {
+        dp[i][j] = Math.min(
+          dp[i - 1][j] + 1,
+          dp[i][j - 1] + 1,
+          dp[i - 1][j - 1] + (name[i - 1] === flag[j - 1] ? 0 : 1)
+        );
+      }
+    }
+    if (dp[name.length][flag.length] < bestDist) {
+      bestDist = dp[name.length][flag.length];
+      best = flag;
+    }
+  }
+  return best;
+}
+
 // ---------------------------------------------------------------- args
 function parseArgs(argv) {
   const o = { _: [] };
@@ -66,6 +95,13 @@ function parseArgs(argv) {
         else { o[a.slice(2)] = next; i++; }
       }
     } else o._.push(a);
+  }
+  for (const key of Object.keys(o)) {
+    if (key === '_') continue;
+    if (!KNOWN_FLAGS.has(key)) {
+      const hint = closestFlag(key);
+      die(`Unknown option --${key}${hint ? ` (did you mean --${hint}?)` : ''}. Run --help for options.`);
+    }
   }
   return o;
 }
@@ -188,7 +224,12 @@ function which(name) {
 }
 
 function findChrome() {
-  if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) return process.env.CHROME_PATH;
+  if (process.env.CHROME_PATH) {
+    if (!fs.existsSync(process.env.CHROME_PATH)) {
+      die(`CHROME_PATH does not exist: ${process.env.CHROME_PATH}`);
+    }
+    return process.env.CHROME_PATH;
+  }
   const c = [];
   if (process.platform === 'win32') {
     const roots = [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], process.env.LOCALAPPDATA].filter(Boolean);
@@ -223,8 +264,15 @@ function runDoctor() {
   const ffmpegPath = which('ffmpeg');
   report('FFmpeg', Boolean(ffmpegPath), ffmpegPath || 'install FFmpeg and add it to PATH');
 
-  const chromePath = findChrome();
-  report('Chrome or Edge', Boolean(chromePath), chromePath || 'install Chrome/Edge or set CHROME_PATH');
+  let chromePath = null;
+  let chromeDetail = null;
+  try {
+    chromePath = findChrome();
+    chromeDetail = chromePath || 'install Chrome/Edge or set CHROME_PATH';
+  } catch (err) {
+    chromeDetail = err.message;
+  }
+  report('Chrome or Edge', Boolean(chromePath), chromeDetail);
 
   console.log(failed
     ? '\nToolchain is incomplete. Follow the install steps in README.md, then run --doctor again.'
