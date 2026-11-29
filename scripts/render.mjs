@@ -222,6 +222,36 @@ class CDP {
 // ---------------------------------------------------------------- remote file cache
 // Everything the page loads from another origin (Three.js on a CDN, fonts, models) is stored on disk the
 // first time and served from there afterwards, so a scene keeps rendering offline and loads faster.
+function readCacheEntry(key) {
+  if (!fs.existsSync(key + '.json') || !fs.existsSync(key + '.bin')) return null;
+  try {
+    const meta = JSON.parse(fs.readFileSync(key + '.json', 'utf8'));
+    const body = fs.readFileSync(key + '.bin').toString('base64');
+    return { meta, body };
+  } catch {
+    try { fs.rmSync(key + '.json', { force: true }); } catch { /* ignore */ }
+    return null;
+  }
+}
+
+function writeCacheEntry(key, body, meta) {
+  const stamp = `${process.pid}.${crypto.randomUUID()}`;
+  const tmpBin = `${key}.${stamp}.bin.tmp`;
+  const tmpJson = `${key}.${stamp}.json.tmp`;
+  try {
+    fs.writeFileSync(tmpBin, body);
+    fs.writeFileSync(tmpJson, JSON.stringify(meta));
+    // Commit .bin before .json so readers never see metadata pointing at a missing or partial body.
+    fs.renameSync(tmpBin, key + '.bin');
+    fs.renameSync(tmpJson, key + '.json');
+  } catch (err) {
+    if (!(fs.existsSync(key + '.json') && fs.existsSync(key + '.bin'))) throw err;
+  } finally {
+    fs.rmSync(tmpBin, { force: true });
+    fs.rmSync(tmpJson, { force: true });
+  }
+}
+
 async function enableCache(cdp, S, sessionId, { dir, origin }) {
   fs.mkdirSync(dir, { recursive: true });
   const drop = new Set(['content-encoding', 'content-length', 'transfer-encoding', 'connection']);
@@ -237,19 +267,18 @@ async function enableCache(cdp, S, sessionId, { dir, origin }) {
       if (!remote) return await proceed();
       const key = path.join(dir, crypto.createHash('sha1').update(request.url).digest('hex'));
       if (responseStatusCode === undefined) {
-        if (fs.existsSync(key + '.json') && fs.existsSync(key + '.bin')) {
-          const meta = JSON.parse(fs.readFileSync(key + '.json', 'utf8'));
-          return await S('Fetch.fulfillRequest', { requestId, responseCode: 200, responseHeaders: meta.headers, body: fs.readFileSync(key + '.bin').toString('base64') });
+        const entry = readCacheEntry(key);
+        if (entry) {
+          return await S('Fetch.fulfillRequest', { requestId, responseCode: 200, responseHeaders: entry.meta.headers, body: entry.body });
         }
         return await proceed();
       }
-      if (responseStatusCode === 200 && !fs.existsSync(key + '.bin')) {
+      if (responseStatusCode === 200 && (!fs.existsSync(key + '.json') || !fs.existsSync(key + '.bin'))) {
         const r = await S('Fetch.getResponseBody', { requestId });
         const body = Buffer.from(r.body, r.base64Encoded ? 'base64' : 'utf8');
         const headers = (responseHeaders || []).filter((h) => !drop.has(h.name.toLowerCase()));
         if (!headers.some((h) => h.name.toLowerCase() === 'access-control-allow-origin')) headers.push({ name: 'Access-Control-Allow-Origin', value: '*' });
-        fs.writeFileSync(key + '.bin', body);
-        fs.writeFileSync(key + '.json', JSON.stringify({ url: request.url, headers }));
+        writeCacheEntry(key, body, { url: request.url, headers });
       }
       await proceed();
     } catch { try { await proceed(); } catch { /* request already finished */ } }

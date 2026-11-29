@@ -182,6 +182,39 @@ test('remote files are cached, so a second render works offline', async () => {
   assert.ok(px(160, 90)[0] > 200 && px(160, 90)[2] < 60, 'orange from the cached module');
 });
 
+test('concurrent remote cache writes leave no temp files and work offline', async () => {
+  const remote = spawn(process.execPath, ['-e', `require('http').createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/javascript', 'access-control-allow-origin': '*' }); r.end("export const label = 'cached-ok';"); }).listen(0, '127.0.0.1', function () { console.log(this.address().port); });`], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const port = Number(await new Promise((res) => remote.stdout.once('data', res)));
+  try {
+    const scene = writeScene('cdn-race', `<!doctype html><meta charset=utf-8><body style="margin:0"><canvas id=c></canvas><script type=module>
+      import { label } from 'http://127.0.0.1:${port}/mod.js';
+      const c = document.getElementById('c'); c.width = innerWidth; c.height = innerHeight; const g = c.getContext('2d');
+      window.__duration = 0.2; window.seek = () => { g.fillStyle = label === 'cached-ok' ? '#00cc66' : '#ff0000'; g.fillRect(0, 0, c.width, c.height); };
+      window.seek(0); window.__ready = true;</script>`);
+    const cacheDir = path.join(tmp, 'cache-race');
+    const runAsync = (args) => new Promise((resolve) => {
+      const p = spawn(process.execPath, [render, ...args], { encoding: 'utf8' });
+      let out = '';
+      p.stdout.on('data', (d) => { out += d; });
+      p.stderr.on('data', (d) => { out += d; });
+      p.on('close', (code) => resolve({ code, out }));
+    });
+    const results = await Promise.all([
+      runAsync([scene, '--stills', '0', '--out', path.join(tmp, 'race1'), '--cache-dir', cacheDir, ...SIZE]),
+      runAsync([scene, '--stills', '0', '--out', path.join(tmp, 'race2'), '--cache-dir', cacheDir, ...SIZE]),
+    ]);
+    for (const r of results) assert.equal(r.code, 0, r.out);
+    const files = fs.readdirSync(cacheDir);
+    assert.equal(files.filter((f) => f.endsWith('.tmp')).length, 0, 'no leftover temp files');
+    assert.ok(files.some((f) => f.endsWith('.bin')) && files.some((f) => f.endsWith('.json')), 'cache populated');
+  } finally {
+    remote.kill();
+    await new Promise((res) => remote.once('exit', res));
+  }
+  const offline = run([path.join(tmp, 'cdn-race', 'index.html'), '--stills', '0', '--out', path.join(tmp, 'race-offline'), '--cache-dir', path.join(tmp, 'cache-race'), ...SIZE]);
+  assert.equal(offline.code, 0, offline.out);
+});
+
 test('the starter and the examples render without any network request (vendored Three.js)', () => {
   // Every remote response would be written to the cache folder, and every failed one printed as "load failed",
   // so an empty cache folder and a clean log mean the page never left 127.0.0.1.
