@@ -2,6 +2,29 @@
 
 All notable changes to this project are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.1] - 2026-11-29
+
+Faster renders, fewer tokens per use, and better contributor docs.
+
+### Changed
+- `--workers` now starts its extra Chrome instances together and closes all browsers at once; a 4-worker render
+  finished 20-40% sooner in our tests, with visually identical frames (#21).
+- PNG frames (`--stills`, `--png`, `--alpha`) are captured with `optimizeForSpeed`: capture is up to about twice as fast
+  with the same pixels; still PNGs written by `--stills` are about 1.6x larger on disk (#19).
+- `SKILL.md` is about 18% shorter: multi-scene, audio and transparent-video notes moved to `references/formats.md`, and
+  the tool check is just `--doctor` (#24).
+- The skill now reviews stills as one `--sheet` contact sheet instead of several full-size PNGs, which costs far fewer
+  tokens (#22).
+- CI runs on push only for `main` and version tags, so a pull request branch is no longer tested twice (#18).
+
+### Added
+- `CONTRIBUTING.md` with setup, test and pull request guidelines (#16).
+- `clamp`, `remap` and `smoothstep` documented in `references/contract.md` (#14), and a "Command-line errors" section
+  in `references/troubleshooting.md` (#17).
+
+### Fixed
+- `README.tr.md` now matches `README.md` (macOS install, zip note, requirements, page contract) (#15).
+
 ## [0.3.0] - 2026-11-29
 
 Four contributions from @Ohualtex: new math helpers, a more robust CLI and dev server.
@@ -85,6 +108,7 @@ First tagged release.
 - The Blender template no longer uses `use_nodes` on Blender 5 (deprecated, removed in 6.0) and enables only the
   devices of the chosen GPU backend.
 
+[0.3.1]: https://github.com/cumalibilgic/cinematic-3d-video/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/cumalibilgic/cinematic-3d-video/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/cumalibilgic/cinematic-3d-video/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/cumalibilgic/cinematic-3d-video/compare/v0.1.0...v0.1.1
