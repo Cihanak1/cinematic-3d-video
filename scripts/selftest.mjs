@@ -170,6 +170,25 @@ test('CLI validates numeric and enum options and supports --flag=value', () => {
   }
 });
 
+test('--serve validates --port and reports EADDRINUSE cleanly', async () => {
+  for (const bad of ['abc', '-1', '70000']) {
+    const r = run([smoke, '--serve', '--port', bad]);
+    assert.notEqual(r.code, 0, bad);
+    assert.match(r.out, /--port must be an integer/, bad);
+  }
+  const { createServer } = await import('node:http');
+  const blocker = createServer();
+  await new Promise((resolve) => blocker.listen(0, '127.0.0.1', resolve));
+  try {
+    const busyPort = blocker.address().port;
+    const r = run([smoke, '--serve', '--port', String(busyPort)]);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /already in use/);
+  } finally {
+    await new Promise((resolve) => blocker.close(resolve));
+  }
+});
+
 test('--audio: envelope reaches the page and the track is muxed (and offset by --start)', () => {
   const wav = path.join(tmp, 'a.wav');
   // 1 s of silence followed by 1 s of a loud tone

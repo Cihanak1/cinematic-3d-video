@@ -13,7 +13,7 @@
  *   node render.mjs --doctor                              check the local toolchain
  *   node render.mjs scene.html --out video.mp4 [options]      render a video
  *   node render.mjs scene.html --stills 0,2.5,5 --out stills  render PNG stills for a quick look
- *   node render.mjs scene.html --serve                        just serve the folder for live preview
+ *   node render.mjs scene.html --serve [--port 5173]           just serve the folder for live preview
  *   node render.mjs scene.html --stills 0,2,4 --sheet --out stills   also write a contact sheet (stills/sheet.png)
  *
  * Options
@@ -29,6 +29,7 @@
  *   --timeout 60                 seconds to wait for the scene to set window.__ready
  *   --root dir                   folder served to the page (default: the scene's folder)
  *   --query "a=1&b"              append a query string to the scene URL (the page can read it from location.search)
+ *   --port 5173                  port for --serve (default 5173; 0 for a random free port)
  *   --verbose                    print the page's console.log output as well
  *   --blur 8 --shutter 0.5       motion blur: average N sub-frames spread over a shutter of 0.5 frame
  *   --alpha                      transparent background; out must end in .webm (VP9) or .mov (ProRes 4444)
@@ -401,7 +402,20 @@ async function main() {
   if (rel.startsWith('..')) die('the scene must live inside --root');
 
   if (o.serve) {
-    const { port } = await startServer(root, num(o.port, 5173));
+    const rawPort = o.port;
+    if (rawPort === true || (rawPort !== undefined && String(rawPort).trim() === '')) {
+      die('--port requires a port number between 0 and 65535');
+    }
+    const reqPort = rawPort === undefined ? 5173 : Number(rawPort);
+    if (!Number.isInteger(reqPort) || reqPort < 0 || reqPort > 65535) {
+      die(`--port must be an integer between 0 and 65535 (got "${rawPort}")`);
+    }
+    const { port } = await startServer(root, reqPort).catch((err) => {
+      if (err && err.code === 'EADDRINUSE') {
+        die(`Port ${reqPort} is already in use. Pass --port <n> (or --port 0 for a random port).`);
+      }
+      throw err;
+    });
     console.log(`Serving ${root}\nLive preview (real-time loop): http://localhost:${port}/${rel}?live\nCtrl+C to stop.`);
     return;
   }
@@ -582,11 +596,13 @@ async function main() {
       let ffClosed = false;
       const ffExit = new Promise((resolve) => ff.on('close', (c) => { ffClosed = true; resolve(c); }));
       for (let i = i0; i < i1 && !ffFailed && !ffClosed; i++) {
-        for (let j = 0; j < blur; j++) {
+        for (let j = 0; j < blur && !ffFailed && !ffClosed; j++) {
           const t = t0 + i / fps + (blur > 1 ? ((j + 0.5) / blur - 0.5) * shutter / fps : 0);
           const buf = await grab(S, t);
+          if (ffFailed || ffClosed) break;
           if (!ff.stdin.write(buf)) await Promise.race([once(ff.stdin, 'drain'), ffExit]); // ffmpeg may die mid-render
         }
+        if (ffFailed || ffClosed) break;
         done++;
         if (done % 10 === 0 || done === total) progress();
       }
