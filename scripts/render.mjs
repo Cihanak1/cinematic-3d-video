@@ -53,10 +53,15 @@ function parseArgs(argv) {
   const o = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a.startsWith('--')) {
-      const next = argv[i + 1];
-      if (next === undefined || next.startsWith('--')) o[a.slice(2)] = true;
-      else { o[a.slice(2)] = next; i++; }
+    if (a.startsWith('--') && a.length > 2) {
+      const eq = a.indexOf('=');
+      if (eq !== -1) {
+        o[a.slice(2, eq)] = a.slice(eq + 1);
+      } else {
+        const next = argv[i + 1];
+        if (next === undefined || next.startsWith('--')) o[a.slice(2)] = true;
+        else { o[a.slice(2)] = next; i++; }
+      }
     } else o._.push(a);
   }
   return o;
@@ -66,6 +71,17 @@ function parseArgs(argv) {
 const die = (msg) => { throw new Error(msg); };
 const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms).unref())]);
 const num = (v, d) => (v === undefined || v === true ? d : Number(v));
+
+function parseNumberOpt(val, fallback, flag, { min = -Infinity, max = Infinity, integer = false, exclusiveMin = false } = {}) {
+  if (val === undefined) return fallback;
+  if (val === true || String(val).trim() === '') die(`${flag} requires a numeric value`);
+  const n = Number(val);
+  if (!Number.isFinite(n)) die(`${flag} must be a finite number (got "${val}")`);
+  if (integer && !Number.isInteger(n)) die(`${flag} must be an integer (got "${val}")`);
+  if (exclusiveMin ? n <= min : n < min) die(`${flag} must be ${exclusiveMin ? 'greater than' : 'at least'} ${min} (got ${n})`);
+  if (n > max) die(`${flag} must be at most ${max} (got ${n})`);
+  return n;
+}
 
 // ---------------------------------------------------------------- static server
 function startServer(root, port = 0) {
@@ -361,20 +377,38 @@ async function main() {
     return;
   }
 
-  const width = num(o.width, 1920), height = num(o.height, 1080), fps = num(o.fps, 30), scale = num(o.scale, 1);
+  const width = parseNumberOpt(o.width, 1920, '--width', { min: 2, integer: true });
+  const height = parseNumberOpt(o.height, 1080, '--height', { min: 2, integer: true });
+  const fps = parseNumberOpt(o.fps, 30, '--fps', { min: 0, exclusiveMin: true });
+  const scale = parseNumberOpt(o.scale, 1, '--scale', { min: 0, exclusiveMin: true });
   if (width % 2 || height % 2) die('--width and --height must be even numbers (required by yuv420p/H.264)');
   // Headless Chrome stops answering screenshot requests when the viewport is shorter than about 160 px.
   if (height < 160) die('--height must be at least 160 (shorter viewports make headless Chrome hang). Render larger and downscale the file with ffmpeg if you need a tiny video.');
-  const stills = o.stills && o.stills !== true ? String(o.stills).split(',').map(Number) : null;
-  if (stills && stills.some(Number.isNaN)) die('--stills must be a comma-separated list of seconds, e.g. 0,2.5,5');
+  let stills = null;
+  if (o.stills !== undefined) {
+    if (o.stills === true || String(o.stills).trim() === '') die('--stills must be a comma-separated list of seconds, e.g. 0,2.5,5');
+    const parts = String(o.stills).split(',');
+    if (parts.some((p) => p.trim() === '')) die('--stills must be a comma-separated list of seconds, e.g. 0,2.5,5');
+    stills = parts.map(Number);
+    if (stills.some((n) => !Number.isFinite(n) || n < 0)) die('--stills must be a comma-separated list of non-negative seconds, e.g. 0,2.5,5');
+  }
   const alpha = !!o.alpha;
   const out = o.out && o.out !== true ? o.out : (stills ? 'stills' : alpha ? 'out.webm' : 'out.mp4');
   const ext = path.extname(out).toLowerCase();
   if (!stills && alpha && !['.webm', '.mov'].includes(ext)) die('--alpha needs an output ending in .webm (VP9) or .mov (ProRes 4444), e.g. --out logo.webm');
   const usePng = !!o.png || alpha;
-  const blur = Math.max(1, Math.round(num(o.blur, 1)));
-  const shutter = num(o.shutter, 0.5);
-  const workers = Math.max(1, Math.round(num(o.workers, 1)));
+  const blur = parseNumberOpt(o.blur, 1, '--blur', { min: 1, integer: true });
+  const shutter = parseNumberOpt(o.shutter, 0.5, '--shutter', { min: 0, exclusiveMin: true });
+  const workers = parseNumberOpt(o.workers, 1, '--workers', { min: 1, integer: true });
+  const timeout = parseNumberOpt(o.timeout, 60, '--timeout', { min: 0, exclusiveMin: true });
+  const crf = parseNumberOpt(o.crf, 18, '--crf', { min: 0, max: 51, integer: true });
+  const t0 = parseNumberOpt(o.start, 0, '--start', { min: 0 });
+  const endOpt = o.end !== undefined ? parseNumberOpt(o.end, 0, '--end', { min: 0 }) : undefined;
+  const durationOpt = o.duration !== undefined ? parseNumberOpt(o.duration, 0, '--duration', { min: 0, exclusiveMin: true }) : undefined;
+  const mode = o.gl === undefined ? 'auto' : String(o.gl);
+  if (o.gl === true || !['auto', 'gpu', 'software'].includes(mode)) {
+    die(`--gl must be one of: auto, gpu, software (got "${o.gl === true ? '' : o.gl}")`);
+  }
   const audioFile = o.audio && o.audio !== true ? o.audio : null;
   if (audioFile && !fs.existsSync(audioFile)) die(`audio file not found: ${audioFile}`);
 
@@ -389,7 +423,6 @@ async function main() {
   const cache = o.cache === false || o['no-cache'] ? null
     : { dir: o['cache-dir'] && o['cache-dir'] !== true ? path.resolve(o['cache-dir']) : path.join(os.homedir(), '.cache', 'cinematic-3d-video'), origin };
 
-  const mode = o.gl && o.gl !== true ? o.gl : 'auto';
   const sessions = [];
   const workDir = stills ? null : `${path.resolve(out)}.work`;
   try {
@@ -417,7 +450,7 @@ async function main() {
 
     const prepare = async (S) => {
       await S('Page.navigate', { url });
-      const deadline = Date.now() + num(o.timeout, 60) * 1000;
+      const deadline = Date.now() + timeout * 1000;
       while (!(await evaluate(S, 'window.__ready === true'))) {
         if (Date.now() > deadline) die('The scene never set window.__ready = true. See references/contract.md (check the page console output above for errors).');
         await new Promise((r) => setTimeout(r, 100));
@@ -427,8 +460,7 @@ async function main() {
 
     await prepare(probe.S);
     const sceneDuration = await evaluate(probe.S, 'window.__duration');
-    const t0 = num(o.start, 0);
-    const t1 = o.end !== undefined ? num(o.end, 0) : num(o.duration, undefined) !== undefined ? t0 + num(o.duration) : sceneDuration;
+    const t1 = endOpt !== undefined ? endOpt : durationOpt !== undefined ? t0 + durationOpt : sceneDuration;
     if (!stills && !(t1 > t0)) die('Unknown duration: pass --duration, or have the scene set window.__duration.');
 
     let audio = null;
@@ -489,7 +521,6 @@ async function main() {
     fs.rmSync(workDir, { recursive: true, force: true });
     fs.mkdirSync(workDir, { recursive: true });
     fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
-    const crf = num(o.crf, 18);
     const preset = o.preset && o.preset !== true ? String(o.preset) : 'veryfast';
 
     const encoder = () => {
