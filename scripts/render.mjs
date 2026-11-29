@@ -668,7 +668,7 @@ async function main() {
 
     const grab = async (S, t) => {
       await evaluate(S, `(async () => { window.seek(${t}); await Promise.race([new Promise(r => requestAnimationFrame(() => r())), new Promise(r => setTimeout(r, 500))]); })()`);
-      const shot = await withTimeout(S('Page.captureScreenshot', usePng || stills ? { format: 'png' } : { format: 'jpeg', quality: 92 }),
+      const shot = await withTimeout(S('Page.captureScreenshot', usePng || stills ? { format: 'png', optimizeForSpeed: true } : { format: 'jpeg', quality: 92 }),
         60000, `Chrome did not return a screenshot for t=${t}s within 60 s (is the scene stuck, or the viewport too small?)`);
       return Buffer.from(shot.data, 'base64');
     };
