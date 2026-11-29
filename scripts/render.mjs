@@ -73,7 +73,6 @@ function parseArgs(argv) {
 // the DevTools socket, the local server, and any temporary render files.
 const die = (msg) => { throw new Error(msg); };
 const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms).unref())]);
-const num = (v, d) => (v === undefined || v === true ? d : Number(v));
 
 function parseNumberOpt(val, fallback, flag, { min = -Infinity, max = Infinity, integer = false, exclusiveMin = false } = {}) {
   if (val === undefined) return fallback;
@@ -503,7 +502,25 @@ async function main() {
     : { dir: o['cache-dir'] && o['cache-dir'] !== true ? path.resolve(o['cache-dir']) : path.join(os.homedir(), '.cache', 'cinematic-3d-video'), origin };
 
   const sessions = [];
+  const children = new Set();
   const workDir = stills || check ? null : `${path.resolve(out)}.work`;
+  let cleaned = false;
+  const cleanup = async () => {
+    if (cleaned) return;
+    cleaned = true;
+    for (const c of children) { try { c.kill(); } catch { /* already exited */ } }
+    while (sessions.length) {
+      try { await sessions.pop().close(); } catch { /* ignore */ }
+    }
+    try { server.close(); } catch { /* ignore */ }
+    if (workDir) { try { fs.rmSync(workDir, { recursive: true, force: true }); } catch { /* ignore */ } }
+  };
+  const onSignal = (sig) => {
+    console.error(`\nInterrupted (${sig}), cleaning up...`);
+    cleanup().finally(() => process.exit(sig === 'SIGINT' ? 130 : 143));
+  };
+  process.once('SIGINT', onSignal);
+  process.once('SIGTERM', onSignal);
   try {
     let software = mode === 'software';
     const open = async (sw, audio) => {
@@ -640,11 +657,12 @@ async function main() {
       const ffArgs = ['-y', '-hide_banner', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps * blur), '-c:v', usePng ? 'png' : 'mjpeg', '-i', '-',
         '-vf', vf.join(','), '-r', String(fps), ...enc.args, file];
       const ff = spawn('ffmpeg', ffArgs, { stdio: ['pipe', 'inherit', 'inherit'] });
+      children.add(ff);
       let ffFailed = null;
       ff.on('error', (e) => { ffFailed = e.code === 'ENOENT' ? 'ffmpeg not found on PATH' : String(e); });
       ff.stdin.on('error', () => { /* surfaced through the exit code */ });
       let ffClosed = false;
-      const ffExit = new Promise((resolve) => ff.on('close', (c) => { ffClosed = true; resolve(c); }));
+      const ffExit = new Promise((resolve) => ff.on('close', (c) => { children.delete(ff); ffClosed = true; resolve(c); }));
       for (let i = i0; i < i1 && !ffFailed && !ffClosed; i++) {
         for (let j = 0; j < blur && !ffFailed && !ffClosed; j++) {
           const t = t0 + i / fps + (blur > 1 ? ((j + 0.5) / blur - 0.5) * shutter / fps : 0);
@@ -692,9 +710,9 @@ async function main() {
     fs.renameSync(video, out);
     console.error(`Done: ${out}  (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   } finally {
-    for (const s of sessions) await s.close();
-    server.close();
-    if (workDir) { try { fs.rmSync(workDir, { recursive: true, force: true }); } catch { /* ignore */ } }
+    process.off('SIGINT', onSignal);
+    process.off('SIGTERM', onSignal);
+    await cleanup();
   }
 }
 
