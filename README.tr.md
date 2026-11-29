@@ -61,6 +61,13 @@ node scripts\render.mjs my-video\index.html --serve
 Ek seçenekler (hepsi `node scripts\render.mjs --help` çıktısında):
 
 ```powershell
+# Render etmeden sahne sözleşmesini doğrula (WebGL, __ready, seek, sayfa hatası ya da yüklenemeyen dosya yok)
+node scripts\render.mjs my-video\index.html --check
+
+# Boyut ön ayarları: 720p, 1080p (varsayılan), 4k, vertical / reels / shorts (1080x1920), square ya da WxH;
+# --width/--height yine bunu geçersiz kılar
+node scripts\render.mjs my-video\index.html --out reel.mp4 --size vertical
+
 # Tüm kareleri tek resimde gör (kontak sayfası)
 node scripts\render.mjs my-video\index.html --stills 0,2,4,6 --sheet --out my-video\stills
 
@@ -102,9 +109,11 @@ yap, dikey 1080x1920."*
   `vendor/three` içinde Three.js r170 var, internet gerekmez
 - `templates/blender/`: Blender şablonu (Cycles, varsa GPU)
 - `references/`: sahne sözleşmesi, sinematografi rehberi, sorun giderme, Blender notları
-- `examples/`: en üstteki üç örnek sahne ve her birinin `preview.gif` dosyası. Başlangıç sahnesinin `lib/`
+- `examples/`: en üstteki üç örnek sahne (her birinin `preview.gif` dosyasıyla) ve `--audio` ile verilen müziğe
+  göre atan audio-reactive örneği (müzik olmadan da hareket eder). Başlangıç sahnesinin `lib/`
   klasörünü kullandıkları için repo kökünden `--root .` ile render edilirler:
   `node scripts\render.mjs examples\title-reveal\index.html --root . --out baslik.mp4`
+  `node scripts\render.mjs examples\audio-reactive\index.html --root . --audio muzik.mp3 --out pulse.mp4`
 
 ## Durum
 

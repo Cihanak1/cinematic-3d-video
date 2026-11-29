@@ -73,6 +73,13 @@ node scripts/render.mjs my-video/index.html --serve
 More options (all in `node scripts/render.mjs --help`):
 
 ```bash
+# check the scene contract (WebGL, __ready, seek, no page errors or failed loads) without rendering anything
+node scripts/render.mjs my-video/index.html --check
+
+# size presets: 720p, 1080p (default), 4k, vertical / reels / shorts (1080x1920), square, or WxH;
+# --width/--height still override it
+node scripts/render.mjs my-video/index.html --out reel.mp4 --size vertical
+
 # all stills in one image, to review a scene with a single look
 node scripts/render.mjs my-video/index.html --stills 0,2,4,6 --sheet --out my-video/stills
 
@@ -113,13 +120,15 @@ templates/starter/          Three.js starter: glossy hero, rings, particles, blo
                             (vendor/three holds Three.js r170, so it renders offline)
 templates/blender/          headless Blender template (Cycles, GPU if available)
 references/                 page contract, cinematography guide, troubleshooting, Blender notes
-examples/                   the three scenes shown at the top, each with its preview.gif
+examples/                   the three scenes shown at the top (each with its preview.gif), plus audio-reactive,
+                            which pulses with the --audio track (and still animates without one)
 ```
 
 The examples share the starter's `lib/`, so render them from the repository root with `--root .`:
 
 ```bash
 node scripts/render.mjs examples/title-reveal/index.html --root . --out title.mp4
+node scripts/render.mjs examples/audio-reactive/index.html --root . --audio track.mp3 --out pulse.mp4
 ```
 
 ## The page contract in one paragraph

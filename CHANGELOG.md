@@ -2,6 +2,19 @@
 
 All notable changes to this project are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.2.0] - 2026-11-29
+
+Three new features contributed by @Ohualtex.
+
+### Added
+- `--check` verifies a scene without rendering: WebGL, `window.__ready`, `window.seek(t)` at the start and middle of the
+  timeline, and no page errors or failed loads; it exits non-zero with the list of errors otherwise (#7, thanks
+  @Ohualtex).
+- `--size` presets: `720p`, `1080p` (the default), `4k`, `vertical`, `reels` and `shorts` (all 1080x1920), `square`,
+  or `WxH`; `--width`/`--height` still override them (#8, thanks @Ohualtex).
+- `examples/audio-reactive`: a scene that pulses with the `--audio` track through `audio(t)` and still animates without
+  one (#9, thanks @Ohualtex).
+
 ## [0.1.1] - 2026-11-29
 
 Six fixes and one feature contributed by @Ohualtex.
@@ -55,5 +68,6 @@ First tagged release.
 - The Blender template no longer uses `use_nodes` on Blender 5 (deprecated, removed in 6.0) and enables only the
   devices of the chosen GPU backend.
 
+[0.2.0]: https://github.com/cumalibilgic/cinematic-3d-video/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/cumalibilgic/cinematic-3d-video/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/cumalibilgic/cinematic-3d-video/releases/tag/v0.1.0
