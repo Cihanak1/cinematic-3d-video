@@ -46,6 +46,14 @@ that uses them needs internet.
 - Viewports shorter than about 160 px make headless Chrome stop answering screenshot requests. The renderer refuses
   `--height` below 160 (and a screenshot that takes over 60 s aborts with a message instead of hanging).
 
+## Command-line errors
+- `Unknown option --foo (did you mean --bar?)`: the renderer rejects flags it does not know instead of ignoring them.
+  Use the suggested spelling, or check `node scripts/render.mjs --help`.
+- `CHROME_PATH does not exist: ...`: the variable points to a missing file and is used instead of auto-detection.
+  Fix the path or unset it; `node scripts/render.mjs --doctor` shows which browser it finds (or the same error).
+- Ctrl+C (SIGINT) or SIGTERM stops Chrome and ffmpeg and deletes the temporary `<out>.work` folder; the exit code is
+  130 for Ctrl+C and 143 for SIGTERM. `--out` is only written when a render finishes, so just run it again.
+
 ## Platform notes
 - **Windows:** Chrome and Edge are found automatically. Use PowerShell or CMD with backslashes
   (`node scripts\render.mjs templates\starter\index.html --out video.mp4`). Install tools with
