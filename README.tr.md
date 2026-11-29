@@ -71,7 +71,7 @@ node scripts\render.mjs my-video\index.html --out video.mp4 --blur 8 --shutter 0
 node scripts\render.mjs my-video\index.html --out video.mp4 --workers 4
 
 # Saydam arka plan (WebM VP9 ya da ProRes 4444 için .mov)
-node scripts\render.mjs my-video\index.html --out logo.webm --alpha
+node scripts\render.mjs my-video\index.html --out logo.webm --alpha --query alpha
 
 # Müzik: videoya eklenir, ses şiddeti (rms/low/mid/high) sahnede audio(t) ile okunur
 node scripts\render.mjs my-video\index.html --out video.mp4 --audio muzik.mp3
@@ -109,8 +109,10 @@ yap, dikey 1080x1920."*
 ## Durum
 
 Render hattı ve animasyon yardımcıları `scripts/selftest.mjs` ile test ediliyor (CI'da da çalışır). Yükseklik en az 160 px
-olmalı (daha kısa görünüm Chrome'u kilitliyor, araç bunu reddeder). `--alpha` sayfa arka planını saydam yapar; Three.js
-sahnesinde de saydam clear color gerekir, başlangıç sahnesinin bloom'u alpha ile henüz denenmedi. Başlangıç sahnesinin görünümü (pozlama, bloom, malzemeler, kamera
+olmalı (daha kısa görünüm Chrome'u kilitliyor, araç bunu reddeder). `--alpha` sayfa arka planını saydam yapar; sahnenin de
+opak arka plansız render etmesi gerekir. Başlangıç sahnesi bunu `--query alpha` ile (ya da `createStage({ alpha: true })`)
+yapar: arka plan, zemin ve sis olmaz, bloom da kapanır (bloom arka planı yeniden opak yapıyor). Self-test başlangıç
+sahnesinde köşenin saydam, kahramanın opak olduğunu doğruluyor. Başlangıç sahnesinin görünümü (pozlama, bloom, malzemeler, kamera
 yolu, başlığın okunurluğu) gerçek render'lara bakılarak gözle ayarlandı (Chrome 158, NVIDIA GPU, ANGLE/D3D11). Başka
 GPU'larda ya da yazılım WebGL'inde küçük farklar olabilir; önce birkaç kareye bak. Blender şablonu Blender 5.3'te çalışıyor
 (NVIDIA GPU, OptiX ile Cycles; 800x450 ve 24 sample'da kare başına 4-5 sn); çıktısı aşağıda. 4.x için de yazıldı ama

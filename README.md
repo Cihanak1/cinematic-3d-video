@@ -83,7 +83,7 @@ node scripts/render.mjs my-video/index.html --out video.mp4 --blur 8 --shutter 0
 node scripts/render.mjs my-video/index.html --out video.mp4 --workers 4
 
 # transparent background (WebM VP9, or .mov for ProRes 4444): for overlays and logo stings
-node scripts/render.mjs my-video/index.html --out logo.webm --alpha
+node scripts/render.mjs my-video/index.html --out logo.webm --alpha --query alpha
 
 # soundtrack: muxed in, and its loudness (rms/low/mid/high) is available to the scene as audio(t)
 node scripts/render.mjs my-video/index.html --out video.mp4 --audio track.mp3
@@ -136,9 +136,10 @@ SVG or a GSAP timeline. Everything animated must be a pure function of `t`. See 
   at a few stills first.
 - Motion blur multiplies render time by the `--blur` value (use it for the final render only); blur is averaged in
   gamma space, which is fine for typical motion.
-- `--alpha` makes the *page* background transparent. A Three.js scene must also render with a transparent clear colour
-  and no opaque background, and the starter's bloom pass has not been checked with alpha yet. Plain Canvas/WebGL pages
-  work (the smoke test is covered by the self-test with `?alpha`).
+- `--alpha` makes the *page* background transparent; the scene must render without an opaque background too. The
+  starter does this with `--query alpha` (or `createStage({ alpha: true })`): no background, floor or fog, and no
+  bloom, because the bloom pass would make the background opaque again. The self-test checks a transparent corner and
+  an opaque hero on the starter, and the same for a plain WebGL page (the smoke test with `?alpha`).
 - The viewport must be at least 160 px tall; shorter ones make headless Chrome hang, so the renderer refuses them.
 - The Blender template runs on Blender 5.3 (Cycles through OptiX on an NVIDIA GPU, about 4-5 s per 800x450 frame at
   24 samples); below is its unchanged output. It is written for 4.x too, but has not been run there, and the CPU

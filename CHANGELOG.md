@@ -2,6 +2,27 @@
 
 All notable changes to this project are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.1.1] - 2026-11-29
+
+Six fixes and one feature contributed by @Ohualtex.
+
+### Added
+- Transparent renders from the starter: `createStage({ alpha: true })`, or `--alpha --query alpha` on the starter,
+  drops the background, floor and fog; bloom is off in alpha mode because it would make the background opaque (#5,
+  thanks @Ohualtex).
+
+### Changed
+- Numeric and enum flags are validated with clear errors, and `--flag=value` works as well as `--flag value`.
+  `--blur` and `--workers` no longer accept decimal values (they used to be rounded) (#3, thanks @Ohualtex).
+
+### Fixed
+- `seg()` with a zero or negative duration, `keys()` with one keyframe or duplicate times, and `keys()` returning the
+  caller's own arrays at the ends (#1, thanks @Ohualtex).
+- Remote cache entries are written atomically, so parallel workers no longer corrupt the cache (#2, thanks @Ohualtex).
+- The motion-blur loop stops as soon as ffmpeg exits, and `--serve` reports an invalid or busy port clearly (#4,
+  thanks @Ohualtex).
+- The stage updates the camera, renderer and composer when the window is resized (#6, thanks @Ohualtex).
+
 ## [0.1.0] - 2026-11-28
 
 First tagged release.
@@ -34,4 +55,5 @@ First tagged release.
 - The Blender template no longer uses `use_nodes` on Blender 5 (deprecated, removed in 6.0) and enables only the
   devices of the chosen GPU backend.
 
+[0.1.1]: https://github.com/cumalibilgic/cinematic-3d-video/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/cumalibilgic/cinematic-3d-video/releases/tag/v0.1.0
