@@ -296,7 +296,7 @@ test('the starter and the examples render without any network request (vendored 
   const starter = path.join(tmp, 'starter');
   fs.cpSync(path.join(root, 'templates', 'starter'), starter, { recursive: true }); // the way users copy it
   const scenes = [[path.join(starter, 'index.html')],
-    ...['title-reveal', 'product-turntable', 'fly-through'].map((n) => [path.join(root, 'examples', n, 'index.html'), '--root', root])];
+    ...['title-reveal', 'product-turntable', 'fly-through', 'audio-reactive'].map((n) => [path.join(root, 'examples', n, 'index.html'), '--root', root])];
   for (const [scene, ...extra] of scenes) {
     const cacheDir = fs.mkdtempSync(path.join(tmp, 'nocache-'));
     const f = path.join(fs.mkdtempSync(path.join(tmp, 'offline-')), 'v.mp4');
