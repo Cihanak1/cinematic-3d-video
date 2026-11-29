@@ -2,6 +2,23 @@
 
 All notable changes to this project are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.0] - 2026-11-29
+
+Four contributions from @Ohualtex: new math helpers, a more robust CLI and dev server.
+
+### Added
+- `clamp`, `remap` and `smoothstep` in the starter's `lib/math.js`; `clamp01` now builds on `clamp` (#10, thanks
+  @Ohualtex).
+- The `--serve` server sends more MIME types (`.webp`, `.bin`, `.wav`, `.ogg`, `.m4a`, `.mp4`, `.webm`, `.exr`),
+  supports HTTP Range requests (206/416) and Content-Length, and answers 404 for directories (#12, thanks @Ohualtex).
+- Unknown flags are rejected with a "did you mean" suggestion (#13, thanks @Ohualtex).
+
+### Fixed
+- Ctrl+C (SIGINT) and SIGTERM now stop ffmpeg, close the browser sessions and server, and remove the temporary
+  `.work` folder; exit codes are 130 and 143 (#11, thanks @Ohualtex).
+- An invalid `CHROME_PATH` is reported as an error instead of being ignored, and `--doctor` shows it (#13, thanks
+  @Ohualtex).
+
 ## [0.2.0] - 2026-11-29
 
 Three new features contributed by @Ohualtex.
@@ -68,6 +85,7 @@ First tagged release.
 - The Blender template no longer uses `use_nodes` on Blender 5 (deprecated, removed in 6.0) and enables only the
   devices of the chosen GPU backend.
 
+[0.3.0]: https://github.com/cumalibilgic/cinematic-3d-video/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/cumalibilgic/cinematic-3d-video/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/cumalibilgic/cinematic-3d-video/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/cumalibilgic/cinematic-3d-video/releases/tag/v0.1.0
