@@ -19,14 +19,11 @@ and a heavy scene cannot stutter; it just renders more slowly. That is why a sce
 ## 1. Check the tools first
 
 ```bash
-node -v        # 22 or newer (render.mjs uses the built-in WebSocket)
-ffmpeg -version
+node <skill-dir>/scripts/render.mjs --doctor   # Node 22+, ffmpeg, Chrome/Edge (CHROME_PATH overrides); non-zero exit if one is missing
 ```
 
-Chrome, Edge or Chromium must be installed (found automatically; set `CHROME_PATH` to override). Three.js r170 is
-vendored in `templates/starter/vendor/three` (the starter's import map points there), so no internet is needed. Anything
-a scene loads from another site is cached in `~/.cache/cinematic-3d-video` on first use (see `references/troubleshooting.md`). If a tool is missing, tell the user exactly what to install and stop guessing at
-workarounds. Blender is only needed for the photoreal path.
+If a tool is missing, tell the user exactly what to install and stop guessing at workarounds. Three.js is vendored in
+the starter, so no internet is needed. Blender is only needed for the photoreal path.
 
 Run the dependency-free smoke test once when a machine is new. It proves Chrome, WebGL and ffmpeg all work, so any
 later problem is in the scene and not the setup:
@@ -86,28 +83,13 @@ node <skill-dir>/scripts/render.mjs <skill-dir>/templates/smoke-test.html --out 
 
 ## 4. Several scenes, audio, other formats
 
-- **Multi-scene videos:** render each scene to its own MP4 with identical size, fps and encoder settings, then join
-  without re-encoding: write a `list.txt` with `file 'a.mp4'` lines and run
-  `ffmpeg -f concat -safe 0 -i list.txt -c copy out.mp4`. Put crossfades inside a scene's own timeline (the last second
-  of one scene and first second of the next both fade through black/colour) rather than blending finished files,
-  which would encode everything twice.
-- **Audio:** `--audio track.mp3` muxes it in and trims to the video (aligned with `--start` too). To change only the sound later:
-  `ffmpeg -i video.mp4 -i new.mp3 -map 0:v -map 1:a -c:v copy -shortest out.mp4`.
-- **Music-reactive scenes:** with `--audio`, the loudness is analysed up front and exposed to the page, so a scene can
-  stay a pure function of `t`: `import { audio } from './lib/stage.js'; const { low, mid, high, rms } = audio(t);`
-  (each 0..1; `low` is the bass). Use it for scale pulses, light intensity, bloom strength. Without `--audio` it returns zeros.
-- **Transparent video:** `--alpha --out clip.webm` (or `.mov`, ProRes 4444). The scene must have a transparent background
-  (no `scene.background`, a transparent clear colour, `body { background: transparent }`); check one still first.
-  The page can read `--query alpha` from `location.search` to switch its background off.
-- **GIF / WebM / smaller copy:** re-encode the finished MP4 with ffmpeg; never re-render for a format change.
-- **Changing one scene** means re-rendering that scene's file (and the next one only if a crossfade lives in it).
+Multi-scene videos, soundtracks and music-reactive scenes (`--audio`, `audio(t)`), transparent video (`--alpha`) and
+GIF/WebM copies: read `references/formats.md`. Never re-render for a format change; re-encode the finished MP4.
 
 ## 5. When to use Blender instead
 
-Use Blender (`references/blender.md`, `templates/blender/render_blender.py`) only when the brief needs what a real-time
-engine cannot fake well: path-traced glass and caustics, volumetric light, subsurface skin, fluid/cloth/smoke
-simulation, or fully photoreal product shots. It is much slower per frame and needs Blender 4+ installed (tested on 5.3); for
-everything else Three.js gets to a good result in a fraction of the time and iterates faster.
+Only when the brief needs what a real-time engine cannot fake: path-traced glass and caustics, volumetric light,
+subsurface skin, fluid/cloth/smoke simulation, fully photoreal product shots. Much slower per frame; see `references/blender.md`.
 
 ## Reference files
 
@@ -115,6 +97,7 @@ everything else Three.js gets to a good result in a fraction of the time and ite
 |---|---|
 | `references/contract.md` | writing a scene from scratch, loading models/textures, or debugging "never set `__ready`" |
 | `references/cinematography.md` | making the result look good: camera, light, materials, easing, pacing, colour, text, particles |
+| `references/formats.md` | several scenes in one video, audio or music-reactive scenes, transparent video, GIF/WebM copies |
 | `references/troubleshooting.md` | black frames, slow renders, CDN/offline setup, Windows/macOS/Linux quirks, odd sizes |
 | `references/blender.md` | photoreal or simulation work |
 | `scripts/render.mjs` | all options: `node scripts/render.mjs --help` |

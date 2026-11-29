@@ -28,4 +28,4 @@ camera path. The first run should be a test: `--frames 2 --samples 16` and read 
 - **Resume after a crash:** pass `-s <start> -e <end> -a` on the command line, or set the frame range in the script.
 - **Camera moves:** animate an empty (`pivot`) the camera is parented to, as the template does; keyframe default Bezier interpolation gives an eased move.
 - **Colour:** use `AgX` (4.x) or `Filmic` view transform; "Standard" clips highlights.
-- **Multi-scene videos:** render each scene's frames to its own folder, encode each with identical settings, join as in `SKILL.md`.
+- **Multi-scene videos:** render each scene's frames to its own folder, encode each with identical settings, join as in `references/formats.md`.
