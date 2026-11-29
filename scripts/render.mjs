@@ -57,6 +57,8 @@ const KNOWN_FLAGS = new Set([
   'timeout', 'crf', 'preset', 'start', 'end', 'duration', 'gl', 'audio', 'query',
   'cache', 'no-cache', 'cache-dir', 'verbose',
 ]);
+// Switches that never take a value: `--check scene.html` must not read the scene path as the value of --check.
+const BOOLEAN_FLAGS = new Set(['doctor', 'help', 'serve', 'sheet', 'check', 'alpha', 'png', 'verbose', 'cache', 'no-cache']);
 
 function closestFlag(name) {
   let best = null, bestDist = 4;
@@ -91,7 +93,7 @@ function parseArgs(argv) {
         o[a.slice(2, eq)] = a.slice(eq + 1);
       } else {
         const next = argv[i + 1];
-        if (next === undefined || next.startsWith('--')) o[a.slice(2)] = true;
+        if (BOOLEAN_FLAGS.has(a.slice(2)) || next === undefined || next.startsWith('--')) o[a.slice(2)] = true;
         else { o[a.slice(2)] = next; i++; }
       }
     } else o._.push(a);
@@ -505,7 +507,8 @@ async function main() {
     if (!runDoctor()) process.exitCode = 1;
     return;
   }
-  if (o.help || !scene) { console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').match(/\/\*\*([\s\S]*?)\*\//)[1].replace(/^ \* ?/gm, '')); return; }
+  if (!o.help && !scene) die('no scene file given. Usage: node render.mjs <scene.html> [options] (--help lists all options)');
+  if (o.help) { console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').match(/\/\*\*([\s\S]*?)\*\//)[1].replace(/^ \* ?/gm, '')); return; }
   if (!fs.existsSync(scene)) die(`scene file not found: ${scene}`);
 
   const root = path.resolve(o.root && o.root !== true ? o.root : path.dirname(scene));
