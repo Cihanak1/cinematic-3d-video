@@ -109,6 +109,8 @@ It renders real videos and checks frame counts, motion blur, parallel workers, t
 muxing and the analysed loudness, the contact sheet, the offline cache and the error paths. GitHub Actions runs it
 on every push and also renders the starter scene, attaching its stills to the run so you can see the look.
 
+To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## What is in the box
 
 ```
