@@ -137,6 +137,29 @@ test('too-short viewports are rejected instead of hanging', () => {
   assert.match(r.out, /at least 160/);
 });
 
+test('CLI validates numeric and enum options and supports --flag=value', () => {
+  const cases = [
+    [['--width=320', '--height=120'], /at least 160/],
+    [['--width', 'abc'], /--width must be a finite number/],
+    [['--width', '0'], /--width must be at least 2/],
+    [['--fps', '0'], /--fps must be greater than 0/],
+    [['--scale', '-1'], /--scale must be greater than 0/],
+    [['--blur', '0'], /--blur must be at least 1/],
+    [['--shutter', '0'], /--shutter must be greater than 0/],
+    [['--workers', 'abc'], /--workers must be a finite number/],
+    [['--timeout', 'abc'], /--timeout must be a finite number/],
+    [['--crf', '99'], /--crf must be at most 51/],
+    [['--duration', '0'], /--duration must be greater than 0/],
+    [['--gl', 'vulkan'], /--gl must be one of/],
+    [['--stills', '0,,2'], /--stills must be/],
+  ];
+  for (const [args, pattern] of cases) {
+    const r = run([smoke, ...args]);
+    assert.notEqual(r.code, 0, args.join(' '));
+    assert.match(r.out, pattern, args.join(' '));
+  }
+});
+
 test('--audio: envelope reaches the page and the track is muxed (and offset by --start)', () => {
   const wav = path.join(tmp, 'a.wav');
   // 1 s of silence followed by 1 s of a loud tone
