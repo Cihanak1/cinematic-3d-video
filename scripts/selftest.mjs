@@ -32,7 +32,7 @@ const probe = (file) => {
   const streams = JSON.parse(r.stdout).streams;
   return { video: streams.find((s) => s.codec_type === 'video'), audio: streams.find((s) => s.codec_type === 'audio') };
 };
-const hasEncoder = (name) => spawnSync('ffmpeg', ['-hide_banner', '-encoders'], { encoding: 'utf8' }).stdout.includes(name);
+const hasEncoder = (name) => (spawnSync('ffmpeg', ['-hide_banner', '-encoders'], { encoding: 'utf8' }).stdout || '').includes(name);
 /** Raw RGBA of the first frame (decoding VP9 with libvpx keeps the alpha plane). */
 const firstFrameRGBA = (file, w, h, decoder) => {
   const r = spawnSync('ffmpeg', ['-v', 'error', ...(decoder ? ['-c:v', decoder] : []), '-i', file, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { maxBuffer: 1 << 26 });
@@ -49,9 +49,26 @@ test('math helpers', async () => {
   assert.equal(m.seg(0, 1, 2, m.ease.linear), 0);
   assert.equal(m.seg(2, 1, 2, m.ease.linear), 0.5);
   assert.equal(m.seg(9, 1, 2, m.ease.linear), 1);
+  assert.equal(m.seg(1, 1, 0, m.ease.linear), 1);
+  assert.equal(m.seg(0, 1, 0, m.ease.linear), 0);
+  assert.equal(m.seg(1, 1, -2, m.ease.linear), 1);
   assert.deepEqual(m.keys([[0, [0, 10]], [2, [4, 20]]], 1, m.ease.linear), [2, 15]);
   assert.equal(m.keys([[0, 5], [2, 9]], -3), 5);
   assert.equal(m.keys([[0, 5], [2, 9]], 99), 9);
+  assert.equal(m.keys([[2, 7]], 0), 7);
+  assert.equal(m.keys([[0, 0], [1, 10], [1, 50], [3, 60]], 1, m.ease.linear), 10);
+  assert.equal(m.keys([[0, 0], [1, 10], [1, 50], [3, 60]], 2, m.ease.linear), 55);
+  assert.equal(m.keys([[1, 10], [1, 50]], 1), 10);
+  const startArr = [1, 2, 3];
+  const endArr = [4, 5, 6];
+  const kf = [[0, startArr], [2, endArr]];
+  const outStart = m.keys(kf, -1);
+  const outEnd = m.keys(kf, 5);
+  assert.deepEqual(outStart, [1, 2, 3]);
+  assert.deepEqual(outEnd, [4, 5, 6]);
+  assert.notEqual(outStart, startArr);
+  assert.notEqual(outEnd, endArr);
+  assert.throws(() => m.keys([], 0), /at least one keyframe/);
   const a = m.rng(42), b = m.rng(42);
   for (let i = 0; i < 100; i++) { const v = a(); assert.equal(v, b()); assert.ok(v >= 0 && v < 1); }
   assert.deepEqual(m.audio(1), { rms: 0, low: 0, mid: 0, high: 0 }); // no window.__audio: silence
