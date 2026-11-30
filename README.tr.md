@@ -30,7 +30,27 @@ ve ağır sahneler bile takılmadan çıkar. npm bağımlılığı yoktur; Node 
 
 ## Kurulum
 
-**Claude Code:**
+**Claude Code, plugin olarak** (önerilen). Claude Code'un içinde şunu çalıştır:
+
+```
+/plugin install cinematic-3d-video --marketplace cumalibilgic/cinematic-3d-video
+```
+
+Claude Code sürümün 2.1.275'ten eskiyse önce marketplace'i ekle:
+
+```
+/plugin marketplace add cumalibilgic/cinematic-3d-video
+/plugin install cinematic-3d-video@cinematic-3d-video
+```
+
+Sonradan güncellemek için önce marketplace'i, sonra plugin'i yenile ve Claude Code'u yeniden başlat:
+
+```bash
+claude plugin marketplace update cinematic-3d-video
+claude plugin update cinematic-3d-video@cinematic-3d-video
+```
+
+**Claude Code, skill klasörü olarak** (ya bunu ya plugin'i kullan, ikisini birden değil):
 
 ```powershell
 # macOS / Linux
@@ -135,6 +155,7 @@ GitHub Actions bunu her push'ta çalıştırır ve başlangıç sahnesini de ren
 ## Repo içeriği
 
 - `SKILL.md`: Claude'un izlediği talimatlar
+- `.claude-plugin/marketplace.json`: Claude Code'un bu repoyu plugin olarak kurabilmesi için
 - `scripts/render.mjs`: bağımlılıksız render aracı
 - `scripts/selftest.mjs`: uçtan uca testler
 - `templates/smoke-test.html`: araç zincirini doğrulayan test sahnesi
