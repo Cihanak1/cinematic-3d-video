@@ -19,10 +19,11 @@ and a heavy scene cannot stutter; it just renders more slowly. That is why a sce
 ## 1. Check the tools first
 
 ```bash
-node <skill-dir>/scripts/render.mjs --doctor   # Node 22+, ffmpeg, Chrome/Edge (CHROME_PATH overrides); non-zero exit if one is missing
+node <skill-dir>/scripts/render.mjs --doctor   # Node 22+, ffmpeg/ffprobe/libx264, Chrome/Edge (CHROME_PATH overrides); non-zero exit if one is missing
 ```
 
-If a tool is missing, tell the user exactly what to install and stop guessing at workarounds. Three.js is vendored in
+If a tool is missing, tell the user exactly what to install and stop guessing at workarounds. `MISSING (optional)`
+lines only switch off the feature they name (VP9/ProRes for `--alpha`, drawtext for `--sheet` labels). Three.js is vendored in
 the starter, so no internet is needed. Blender is only needed for the photoreal path.
 
 Run the dependency-free smoke test once when a machine is new. It proves Chrome, WebGL and ffmpeg all work, so any
