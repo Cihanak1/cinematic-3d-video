@@ -4,7 +4,7 @@ Headless Blender scene: glossy hero object, orbiting camera, area lights, Cycles
     blender -b -P render_blender.py -- --out frames --frames 240 --fps 30 --res 1920x1080 --samples 64
 
 Then encode:
-    ffmpeg -framerate 30 -i frames/frame_%04d.png -c:v libx264 -crf 18 -pix_fmt yuv420p video.mp4
+    ffmpeg -framerate 30 -i frames/frame_%04d.png -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv" -c:v libx264 -crf 18 -pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv video.mp4
 
 Tested with Blender 5.3 (Cycles on an NVIDIA GPU through OptiX). Written for 4.x as well, but not run there, and the
 CPU fallback has not been exercised; on a new machine render 1-2 frames first (--frames 2) and read the console output.
