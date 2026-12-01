@@ -12,6 +12,7 @@
  * Usage
  *   node render.mjs --doctor                              check the local toolchain
  *   node render.mjs --help                                this text
+ *   node render.mjs --version                             print the version
  *   node render.mjs scene.html --check                    verify scene contract and WebGL without rendering
  *   node render.mjs scene.html --out video.mp4 [options]      render a video
  *   node render.mjs scene.html --stills 0,2.5,5 --out stills  render PNG stills for a quick look
@@ -53,14 +54,17 @@ import path from 'node:path';
 import os from 'node:os';
 import { once } from 'node:events';
 
+// Keep in step with the newest release in CHANGELOG.md (the self-test checks it).
+const VERSION = '0.3.1';
+
 const KNOWN_FLAGS = new Set([
-  'doctor', 'help', 'root', 'serve', 'port', 'size', 'width', 'height', 'fps', 'scale',
+  'doctor', 'help', 'version', 'root', 'serve', 'port', 'size', 'width', 'height', 'fps', 'scale',
   'stills', 'sheet', 'check', 'alpha', 'out', 'png', 'blur', 'shutter', 'workers',
   'timeout', 'crf', 'preset', 'start', 'end', 'duration', 'gl', 'audio', 'query',
   'no-cache', 'cache-dir', 'verbose', 'allow-errors',
 ]);
 // Switches that never take a value: `--check scene.html` must not read the scene path as the value of --check.
-const BOOLEAN_FLAGS = new Set(['doctor', 'help', 'serve', 'sheet', 'check', 'alpha', 'png', 'verbose', 'no-cache', 'allow-errors']);
+const BOOLEAN_FLAGS = new Set(['doctor', 'help', 'version', 'serve', 'sheet', 'check', 'alpha', 'png', 'verbose', 'no-cache', 'allow-errors']);
 
 function closestFlag(name) {
   let best = null, bestDist = 4;
@@ -149,6 +153,14 @@ function parseSizeOpt(val) {
     return [w, h];
   }
   die(`--size must be one of ${Object.keys(SIZE_PRESETS).join(', ')} or WxH (got "${val}")`);
+}
+
+// File name part for a still at t seconds: 000.50 as before, with more decimals only when two decimals would round
+// (0.125 -> 000.125), so different times never share a file.
+function stillName(t) {
+  let d = 2;
+  while (d < 6 && Number(t.toFixed(d)) !== t) d++;
+  return t.toFixed(d).padStart(d + 4, '0');
 }
 
 // ---------------------------------------------------------------- static server
@@ -532,6 +544,7 @@ const GL_PROBE = `(() => {
 async function main() {
   const o = parseArgs(process.argv.slice(2));
   const scene = o._[0];
+  if (o.version) { console.log(VERSION); return; }
   if (o.doctor) {
     if (!runDoctor()) process.exitCode = 1;
     return;
@@ -594,6 +607,10 @@ async function main() {
   const t0 = parseNumberOpt(o.start, 0, '--start', { min: 0 });
   const endOpt = o.end !== undefined ? parseNumberOpt(o.end, 0, '--end', { min: 0 }) : undefined;
   const durationOpt = o.duration !== undefined ? parseNumberOpt(o.duration, 0, '--duration', { min: 0, exclusiveMin: true }) : undefined;
+  if (!stills && endOpt !== undefined && !(endOpt > t0)) die(`--end (${endOpt}s) must be after --start (${t0}s)`);
+  if (!stills && endOpt !== undefined && durationOpt !== undefined) {
+    console.error(`Warning: --end and --duration were both given; using --end ${endOpt}s and ignoring --duration ${durationOpt}s.`);
+  }
   const mode = o.gl === undefined ? 'auto' : String(o.gl);
   if (o.gl === true || !['auto', 'gpu', 'software'].includes(mode)) {
     die(`--gl must be one of: auto, gpu, software (got "${o.gl === true ? '' : o.gl}")`);
@@ -667,6 +684,9 @@ async function main() {
     await prepare(probe.S);
     const sceneDuration = await evaluate(probe.S, 'window.__duration');
     const t1 = endOpt !== undefined ? endOpt : durationOpt !== undefined ? t0 + durationOpt : sceneDuration;
+    if (!stills && endOpt === undefined && durationOpt === undefined && Number.isFinite(sceneDuration) && sceneDuration > 0 && t0 >= sceneDuration) {
+      die(`--start ${t0}s is at or past the end of the scene (window.__duration = ${sceneDuration}s). Pick an earlier --start, or pass --end or --duration.`);
+    }
     if (!stills && !(t1 > t0)) die('Unknown duration: pass --duration, or have the scene set window.__duration.');
 
     let audio = null;
@@ -720,7 +740,7 @@ async function main() {
       fs.mkdirSync(out, { recursive: true });
       const files = [];
       for (const t of stills) {
-        const file = path.join(out, `frame_${t.toFixed(2).padStart(6, '0')}s.png`);
+        const file = path.join(out, `frame_${stillName(t)}s.png`);
         fs.writeFileSync(file, await grab(probe.S, t));
         files.push(file);
         console.error('wrote ' + file);
@@ -783,9 +803,17 @@ async function main() {
 
     let done = 0;
     const started = Date.now();
+    // A terminal gets one line rewritten in place; a log file or CI gets a new line about every 10% instead of
+    // thousands of carriage returns.
+    const tty = Boolean(process.stderr.isTTY);
+    const step = Math.max(1, Math.ceil(total / 10));
+    let lastLogged = 0;
     const progress = () => {
+      if (done !== total && (tty ? done % 10 !== 0 : done - lastLogged < step)) return;
+      lastLogged = done;
       const rate = done / ((Date.now() - started) / 1000);
-      process.stderr.write(`\r  frame ${done}/${total}  ${rate.toFixed(1)} fps  eta ${Math.max(0, Math.round((total - done) / rate))}s   `);
+      const line = `  frame ${done}/${total}  ${rate.toFixed(1)} fps  eta ${Math.max(0, Math.round((total - done) / rate))}s`;
+      process.stderr.write(tty ? `\r${line}   ` : `${line}\n`);
     };
 
     // Motion blur: capture `blur` sub-frames around each frame time and let ffmpeg average them (tmix),
@@ -814,7 +842,7 @@ async function main() {
         }
         if (ffFailed || ffClosed) break;
         done++;
-        if (done % 10 === 0 || done === total) progress();
+        progress();
       }
       ff.stdin.end();
       const code = await ffExit;
@@ -838,7 +866,7 @@ async function main() {
     const per = Math.ceil(total / nWorkers);
     const parts = pool.map((_, k) => path.join(workDir, `part${k}${alpha ? ext : '.mp4'}`));
     await Promise.all(pool.map((s, k) => renderChunk(s.S, k * per, Math.min(total, (k + 1) * per), parts[k])));
-    process.stderr.write('\n');
+    if (tty) process.stderr.write('\n');
 
     let video = parts[0];
     if (parts.length > 1) {
