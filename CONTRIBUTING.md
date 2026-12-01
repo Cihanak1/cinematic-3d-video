@@ -6,7 +6,7 @@ You need Node.js 22+, ffmpeg and Chrome or Edge (see Requirements in [README.md]
 dependencies to install.
 
 ```bash
-node scripts/render.mjs --doctor   # checks Node, ffmpeg and Chrome/Edge; exits non-zero if one is missing
+node scripts/render.mjs --doctor   # checks Node, ffmpeg, ffprobe, encoders, drawtext and Chrome/Edge; exits non-zero if a required one is missing
 node scripts/selftest.mjs          # end-to-end tests, about 2 minutes, no network needed
 ```
 

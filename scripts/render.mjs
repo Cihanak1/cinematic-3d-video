@@ -253,10 +253,12 @@ function findChrome() {
 }
 
 function runDoctor() {
-  let failed = false;
-  const report = (label, ok, detail) => {
-    console.log(`${ok ? 'OK' : 'MISSING'}  ${label}${detail ? ` — ${detail}` : ''}`);
-    if (!ok) failed = true;
+  let failed = false, limited = false;
+  // Optional parts only switch one feature off (named in the detail), so they warn instead of failing the check.
+  const report = (label, ok, detail, { optional = false } = {}) => {
+    console.log(`${ok ? 'OK' : optional ? 'MISSING (optional)' : 'MISSING'}  ${label}${detail ? ` — ${detail}` : ''}`);
+    if (!ok && optional) limited = true;
+    else if (!ok) failed = true;
   };
 
   const nodeMajor = Number(process.versions.node.split('.')[0]);
@@ -266,6 +268,22 @@ function runDoctor() {
 
   const ffmpegPath = which('ffmpeg');
   report('FFmpeg', Boolean(ffmpegPath), ffmpegPath || 'install FFmpeg and add it to PATH');
+  const ffprobePath = which('ffprobe');
+  report('ffprobe', Boolean(ffprobePath), ffprobePath || 'ships with FFmpeg; used to verify finished videos. Reinstall a full FFmpeg build');
+  if (ffmpegPath) {
+    // Builds differ: distro and "essentials" builds can lack an encoder, and drawtext needs libfreetype.
+    const list = (what) => {
+      const r = spawnSync(ffmpegPath, ['-hide_banner', what], { encoding: 'utf8' });
+      return r.status === 0 ? r.stdout || '' : '';
+    };
+    const encoders = list('-encoders'), filters = list('-filters');
+    const has = (text, name) => new RegExp(`^\\s*\\S+\\s+${name.replace(/[-]/g, '\\$&')}\\s`, 'm').test(text);
+    const install = 'install a full FFmpeg build (e.g. gyan.dev "full" on Windows)';
+    report('ffmpeg encoder libx264', has(encoders, 'libx264'), has(encoders, 'libx264') ? 'MP4 (H.264)' : `needed for every MP4 render; ${install}`);
+    report('ffmpeg encoder libvpx-vp9', has(encoders, 'libvpx-vp9'), has(encoders, 'libvpx-vp9') ? 'transparent WebM (--alpha)' : `needed for --alpha .webm; ${install}`, { optional: true });
+    report('ffmpeg encoder prores_ks', has(encoders, 'prores_ks'), has(encoders, 'prores_ks') ? 'transparent MOV (--alpha)' : `needed for --alpha .mov; ${install}`, { optional: true });
+    report('ffmpeg filter drawtext', has(filters, 'drawtext'), has(filters, 'drawtext') ? 'time labels on --sheet' : `--sheet works without it but has no time labels; ${install}`, { optional: true });
+  }
 
   let chromePath = null;
   let chromeDetail = null;
@@ -279,7 +297,7 @@ function runDoctor() {
 
   console.log(failed
     ? '\nToolchain is incomplete. Follow the install steps in README.md, then run --doctor again.'
-    : '\nToolchain checks passed. Run the smoke-test render to verify WebGL and video encoding.');
+    : `\nToolchain checks passed${limited ? ' (the optional features marked above are unavailable)' : ''}. Run the smoke-test render to verify WebGL and video encoding.`);
   return !failed;
 }
 

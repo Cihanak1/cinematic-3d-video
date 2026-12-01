@@ -5,6 +5,8 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 ## [Unreleased]
 
 ### Added
+- `--doctor` also checks `ffprobe`, the `libx264` encoder (both required), and the `libvpx-vp9` and `prores_ks` encoders
+  and the `drawtext` filter (optional: they only switch off `--alpha` WebM/MOV and `--sheet` labels).
 - `--allow-errors` lets a render exit 0 even when the page reported errors.
 - The repository is now a Claude Code plugin marketplace (`.claude-plugin/marketplace.json`): install with
   `/plugin install cinematic-3d-video --marketplace cumalibilgic/cinematic-3d-video`. The `git clone` install still
