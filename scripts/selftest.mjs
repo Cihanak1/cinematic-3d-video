@@ -32,6 +32,14 @@ const probe = (file) => {
   const streams = JSON.parse(r.stdout).streams;
   return { video: streams.find((s) => s.codec_type === 'video'), audio: streams.find((s) => s.codec_type === 'audio') };
 };
+/** Pixel format and colour tags of the first video stream. */
+const colorTags = (file) => {
+  const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=pix_fmt,color_space,color_primaries,color_transfer,color_range', '-of', 'json', file], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const { pix_fmt, color_range, color_space, color_transfer, color_primaries } = JSON.parse(r.stdout).streams[0];
+  return { pix_fmt, color_range, color_space, color_transfer, color_primaries };
+};
+const BT709 = { color_range: 'tv', color_space: 'bt709', color_transfer: 'bt709', color_primaries: 'bt709' };
 const hasEncoder = (name) => (spawnSync('ffmpeg', ['-hide_banner', '-encoders'], { encoding: 'utf8' }).stdout || '').includes(name);
 /** Raw RGBA of the first frame (decoding VP9 with libvpx keeps the alpha plane). */
 const firstFrameRGBA = (file, w, h, decoder) => {
@@ -107,13 +115,7 @@ test('MP4 output is converted and tagged as BT.709', () => {
   const f = path.join(tmp, 'bt709.mp4'), fw = path.join(tmp, 'bt709-workers.mp4');
   ok([scene, '--out', f, ...SIZE]);
   ok([scene, '--out', fw, '--workers', '2', ...SIZE]);
-  for (const file of [f, fw]) {
-    const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=pix_fmt,color_space,color_primaries,color_transfer,color_range', '-of', 'json', file], { encoding: 'utf8' });
-    assert.equal(r.status, 0, r.stderr);
-    const { pix_fmt, color_range, color_space, color_transfer, color_primaries } = JSON.parse(r.stdout).streams[0];
-    assert.deepEqual({ pix_fmt, color_range, color_space, color_transfer, color_primaries },
-      { pix_fmt: 'yuv420p', color_range: 'tv', color_space: 'bt709', color_transfer: 'bt709', color_primaries: 'bt709' }, file);
-  }
+  for (const file of [f, fw]) assert.deepEqual(colorTags(file), { pix_fmt: 'yuv420p', ...BT709 }, file);
   // Decoding with the BT.709 matrix must give the red back.
   const d = spawnSync('ffmpeg', ['-v', 'error', '-i', f, '-frames:v', '1', '-vf', 'scale=in_color_matrix=bt709:in_range=tv,format=rgb24', '-f', 'rawvideo', '-'], { maxBuffer: 1 << 26 });
   assert.equal(d.status, 0, String(d.stderr));
@@ -155,6 +157,18 @@ test('--alpha writes a transparent WebM', { skip: !hasEncoder('libvpx-vp9') }, (
   const px = firstFrameRGBA(f, 320, 180, 'libvpx-vp9');
   assert.equal(px(2, 2)[3], 0, 'corner is transparent');
   assert.equal(px(160, 90)[3], 255, 'centre of the cube is opaque');
+  assert.deepEqual(colorTags(f), { pix_fmt: 'yuv420p', ...BT709 }); // VP9 keeps alpha in a side stream, so ffprobe shows yuv420p
+});
+
+test('--alpha writes a transparent ProRes 4444 .mov tagged BT.709', { skip: !hasEncoder('prores_ks') }, () => {
+  const f = path.join(tmp, 'alpha.mov');
+  ok([smoke, '--out', f, '--duration', '0.5', '--alpha', '--query', 'alpha', ...SIZE]);
+  const px = firstFrameRGBA(f, 320, 180);
+  assert.equal(px(2, 2)[3], 0, 'corner is transparent');
+  assert.equal(px(160, 90)[3], 255, 'centre of the cube is opaque');
+  const { pix_fmt, ...tags } = colorTags(f);
+  assert.match(pix_fmt, /^yuva444p/); // the ProRes decoder reports 10 or 12 bit depending on the ffmpeg version
+  assert.deepEqual(tags, BT709);
 });
 
 test('starter --alpha --query alpha preserves transparent background', () => {
