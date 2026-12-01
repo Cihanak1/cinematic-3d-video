@@ -12,6 +12,10 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 - `SKILL.md` lists which example to start from for each kind of video, and the examples, `SKILL.md` and the READMEs
   explain how to use an example outside the repository (copy the starter, swap in the example, fix one path).
 
+### Fixed
+- MP4 output is now converted from RGB with the BT.709 matrix and tagged BT.709 (`yuv420p`, limited range). With the default
+  JPEG capture it used to be BT.601 full range (`yuvj420p`) without primaries or transfer tags, so saturated colours shifted in players.
+
 ### Changed
 - A render now exits non-zero when the page throws outside `seek()`, calls `console.error` or fails a load while
   rendering. The output is still written; the errors are listed at the end.

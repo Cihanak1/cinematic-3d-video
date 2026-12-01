@@ -101,6 +101,26 @@ test('video render: size, fps, frame count', () => {
   assert.ok(!fs.existsSync(f + '.work'), 'work folder cleaned up');
 });
 
+test('MP4 output is converted and tagged as BT.709', () => {
+  // Players read untagged HD video as BT.709; converting with ffmpeg's default BT.601 matrix shifted saturated colours.
+  const scene = writeScene('bt709', '<!doctype html><body style="margin:0;background:#ff0000"><script>window.__duration=0.2;window.seek=()=>{};window.__ready=true;</script>');
+  const f = path.join(tmp, 'bt709.mp4'), fw = path.join(tmp, 'bt709-workers.mp4');
+  ok([scene, '--out', f, ...SIZE]);
+  ok([scene, '--out', fw, '--workers', '2', ...SIZE]);
+  for (const file of [f, fw]) {
+    const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=pix_fmt,color_space,color_primaries,color_transfer,color_range', '-of', 'json', file], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    const { pix_fmt, color_range, color_space, color_transfer, color_primaries } = JSON.parse(r.stdout).streams[0];
+    assert.deepEqual({ pix_fmt, color_range, color_space, color_transfer, color_primaries },
+      { pix_fmt: 'yuv420p', color_range: 'tv', color_space: 'bt709', color_transfer: 'bt709', color_primaries: 'bt709' }, file);
+  }
+  // Decoding with the BT.709 matrix must give the red back.
+  const d = spawnSync('ffmpeg', ['-v', 'error', '-i', f, '-frames:v', '1', '-vf', 'scale=in_color_matrix=bt709:in_range=tv,format=rgb24', '-f', 'rawvideo', '-'], { maxBuffer: 1 << 26 });
+  assert.equal(d.status, 0, String(d.stderr));
+  const px = [...d.stdout.subarray((90 * 320 + 160) * 3, (90 * 320 + 160) * 3 + 3)];
+  assert.ok(px[0] > 245 && px[1] < 12 && px[2] < 12, `pure red came back as ${px}`);
+});
+
 test('--start/--end renders only that range', () => {
   const f = path.join(tmp, 'range.mp4');
   ok([smoke, '--out', f, '--start', '0.5', '--end', '1', '--fps', '20', ...SIZE]);
