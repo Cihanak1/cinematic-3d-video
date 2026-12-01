@@ -34,7 +34,8 @@ import { THREE, createStage, installTimeline, ease, seg, keys, rng, clamp01, aud
 const DURATION = 5;
 const stage = createStage({ background: 0x05060b, envIntensity: 0.4, bloom: { strength: 0.75, radius: 0.45, threshold: 0.95 } });
 const { scene, camera } = stage;
-scene.fog = new THREE.FogExp2(0x05060b, 0.045);
+// --alpha (--query alpha): no fog or floor, so only the subject is opaque (as in the starter)
+if (!stage.alpha) scene.fog = new THREE.FogExp2(0x05060b, 0.045);
 
 // ---- glossy polyhedral core + HDR wireframe cage --------------------------------------------
 const core = new THREE.Mesh(
@@ -87,7 +88,7 @@ const floor = new THREE.Mesh(
 floor.rotation.x = -Math.PI / 2;
 floor.position.y = -1.6;
 floor.receiveShadow = true;
-scene.add(floor);
+if (!stage.alpha) scene.add(floor);
 
 // ---- lights ---------------------------------------------------------------------------------
 const key = new THREE.DirectionalLight(0xffffff, 1.8);

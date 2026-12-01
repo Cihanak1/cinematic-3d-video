@@ -32,7 +32,8 @@ import { THREE, createStage, installTimeline, ease, seg, keys, rng } from '../..
 const DURATION = 5;
 const stage = createStage({ background: 0x03040a, fov: 55, envIntensity: 0.25, bloom: { strength: 0.45, radius: 0.25, threshold: 1.0 } });
 const { scene, camera } = stage;
-scene.fog = new THREE.FogExp2(0x03040a, 0.04);
+// --alpha (--query alpha): no fog or black floor (the grid stays), so only the subject is opaque (as in the starter)
+if (!stage.alpha) scene.fog = new THREE.FogExp2(0x03040a, 0.04);
 
 // ---- a corridor of arches: dark pillars with glowing edge strips, built with InstancedMesh ---------
 const ARCHES = 28, GAP = 3, W = 3.2, H = 3.6;
@@ -68,7 +69,8 @@ floor.rotation.x = -Math.PI / 2;
 floor.position.z = -ARCHES * GAP / 2;
 const grid = new THREE.GridHelper(ARCHES * GAP + 40, (ARCHES * GAP + 40) / 1.5, 0x1a6f88, 0x1a6f88);
 grid.position.set(0, 0.01, -ARCHES * GAP / 2);
-scene.add(floor, grid);
+scene.add(grid);
+if (!stage.alpha) scene.add(floor);
 
 // ---- dust drifting in the corridor ---------------------------------------------------------------------
 const N = 1200, pos = new Float32Array(N * 3);
