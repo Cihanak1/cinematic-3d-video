@@ -38,7 +38,7 @@
  *   --blur 8 --shutter 0.5       motion blur: average N sub-frames spread over a shutter of 0.5 frame
  *   --alpha                      transparent background; out must end in .webm (VP9) or .mov (ProRes 4444)
  *   --workers 4                  render with N parallel Chrome instances (big win on software WebGL / many cores)
- *   --sheet                      with --stills: also write sheet.png, all stills in one image
+ *   --sheet                      with --stills: also write sheet.png, all stills in one image with time labels
  *   --no-cache                   do not cache remote files (CDN) on disk; default caches them so renders work offline
  *   --cache-dir dir              cache location (default ~/.cache/cinematic-3d-video)
  *
@@ -300,6 +300,15 @@ function runDoctor() {
     ? '\nToolchain is incomplete. Follow the install steps in README.md, then run --doctor again.'
     : `\nToolchain checks passed${limited ? ' (the optional features marked above are unavailable)' : ''}. Run the smoke-test render to verify WebGL and video encoding.`);
   return !failed;
+}
+
+// A font file for drawtext on Windows (forward slashes, drive colon escaped for the filter graph); null elsewhere,
+// where fontconfig finds a default font.
+function sheetFont() {
+  if (process.platform !== 'win32') return null;
+  const dir = path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts');
+  const file = ['segoeui.ttf', 'arial.ttf', 'tahoma.ttf', 'verdana.ttf'].map((f) => path.join(dir, f)).find((f) => fs.existsSync(f));
+  return file ? file.split(path.sep).join('/').replace(/:/g, '\\:') : null;
 }
 
 async function launchChrome(chromePath, { software, width, height }) {
@@ -716,21 +725,27 @@ async function main() {
         files.push(file);
         console.error('wrote ' + file);
       }
-      if (o.sheet && files.length > 1) {
-        const cols = Math.min(files.length, files.length > 4 ? 3 : 2);
-        const rows = Math.ceil(files.length / cols);
+      if (o.sheet && files.length) {
+        const n = files.length;
+        const cols = n === 1 ? 1 : Math.min(n, n > 4 ? 3 : 2);
+        const rows = Math.ceil(n / cols);
         const cellW = Math.min(width, Math.floor(1920 / cols / 2) * 2), cellH = Math.round(cellW * height / width / 2) * 2;
         const args = ['-y', '-hide_banner', '-loglevel', 'error'];
         files.forEach((f) => args.push('-i', f));
-        const prep = files.map((_, i) => `[${i}:v]scale=${cellW}:${cellH},drawtext=text='${stills[i]}s':x=8:y=8:fontsize=${Math.round(cellH / 14)}:fontcolor=white:box=1:boxcolor=black@0.5[v${i}]`);
-        // drawtext needs a font build of ffmpeg; fall back to a plain sheet if it is missing
+        // ffmpeg's drawtext finds fonts through fontconfig, which has no config on Windows (it crashes there), so give it
+        // a font file. If drawtext still fails (an ffmpeg build without it), the sheet is written without labels.
+        const font = sheetFont();
+        const label = (i) => `,drawtext=${font ? `fontfile='${font}':` : ''}text='${stills[i]}s':x=8:y=8:fontsize=${Math.round(cellH / 14)}:fontcolor=white:box=1:boxcolor=black@0.5`;
         const layout = files.map((_, i) => `${(i % cols) * cellW}_${Math.floor(i / cols) * cellH}`).join('|');
         const build = (labels) => [...args, '-filter_complex',
-          (labels ? prep : files.map((_, i) => `[${i}:v]scale=${cellW}:${cellH}[v${i}]`)).join(';') + ';' +
-          files.map((_, i) => `[v${i}]`).join('') + `xstack=inputs=${files.length}:layout=${layout}:fill=black[o]`,
+          files.map((_, i) => `[${i}:v]scale=${cellW}:${cellH}${labels ? label(i) : ''}[v${i}]`).join(';') + ';' +
+          (n === 1 ? '[v0]null[o]' : files.map((_, i) => `[v${i}]`).join('') + `xstack=inputs=${n}:layout=${layout}:fill=black[o]`),
           '-map', '[o]', '-frames:v', '1', path.join(out, 'sheet.png')];
         let r = spawnSync('ffmpeg', build(true));
-        if (r.status !== 0) r = spawnSync('ffmpeg', build(false));
+        if (r.status !== 0) {
+          console.error('contact sheet: drawtext failed, writing it without time labels');
+          r = spawnSync('ffmpeg', build(false));
+        }
         if (r.status !== 0) console.error('could not build the contact sheet: ' + r.stderr);
         else console.error(`wrote ${path.join(out, 'sheet.png')} (${cols}x${rows})`);
       }
