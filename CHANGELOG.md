@@ -19,6 +19,8 @@ All notable changes to this project are listed here. Versions follow [Semantic V
   rejected as an unknown option.
 
 ### Fixed
+- `--sheet` time labels work on Windows: ffmpeg's `drawtext` crashed there without a font file and the sheet was
+  silently written without labels. A sheet is also written for a single still now, and a failed label pass is reported.
 - Docs match the code: `references/contract.md` describes the `<out>.work/` folder instead of a `.partial.mp4` file,
   the self-test takes about 2 minutes everywhere, `references/troubleshooting.md` no longer suggests a bloom resolution
   setting the starter does not have, `--help` lists `--help`, and `.gitignore` drops the stale `*.partial.mp4` rule.
