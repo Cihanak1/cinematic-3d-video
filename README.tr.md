@@ -168,6 +168,8 @@ GitHub Actions bunu her push'ta çalıştırır ve başlangıç sahnesini de ren
   klasörünü kullandıkları için repo kökünden `--root .` ile render edilirler:
   `node scripts\render.mjs examples\title-reveal\index.html --root . --out baslik.mp4`
   `node scripts\render.mjs examples\audio-reactive\index.html --root . --audio muzik.mp3 --out pulse.mp4`
+  Bir örneği repo dışında kullanmak için `templates/starter/` klasörünü kopyala, içindeki `index.html` yerine
+  örneğinkini koy ve dosyadaki her `../../templates/starter/` ifadesini `./` yap.
 
 ## Tek paragrafta sayfa sözleşmesi
 

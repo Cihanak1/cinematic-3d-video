@@ -9,6 +9,8 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 - The repository is now a Claude Code plugin marketplace (`.claude-plugin/marketplace.json`): install with
   `/plugin install cinematic-3d-video --marketplace cumalibilgic/cinematic-3d-video`. The `git clone` install still
   works unchanged.
+- `SKILL.md` lists which example to start from for each kind of video, and the examples, `SKILL.md` and the READMEs
+  explain how to use an example outside the repository (copy the starter, swap in the example, fix one path).
 
 ### Changed
 - A render now exits non-zero when the page throws outside `seek()`, calls `console.error` or fails a load while

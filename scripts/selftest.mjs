@@ -439,4 +439,21 @@ test('the starter and the examples render without any network request (vendored 
   }
 });
 
+test('an example copied into a copy of the starter renders without --root', () => {
+  // The recipe in SKILL.md and README.md: copy templates/starter/, drop the example in as index.html, fix the paths.
+  for (const n of ['title-reveal', 'product-turntable', 'fly-through', 'audio-reactive']) {
+    const dir = path.join(tmp, `copied-${n}`);
+    fs.cpSync(path.join(root, 'templates', 'starter'), dir, { recursive: true });
+    const html = fs.readFileSync(path.join(root, 'examples', n, 'index.html'), 'utf8');
+    fs.writeFileSync(path.join(dir, 'index.html'), html.replaceAll('../../templates/starter/', './'));
+    const d = path.join(tmp, `copied-${n}-stills`);
+    const out = ok([path.join(dir, 'index.html'), '--stills', '3', '--out', d, '--cache-dir', fs.mkdtempSync(path.join(tmp, 'nocache-')), ...SIZE]);
+    assert.doesNotMatch(out, /load failed|page error/, n);
+    const px = firstFrameRGBA(path.join(d, 'frame_003.00s.png'), 320, 180);
+    let lit = 0;
+    for (let y = 0; y < 180; y += 6) for (let x = 0; x < 320; x += 6) lit += px(x, y).slice(0, 3).some((v) => v > 60);
+    assert.ok(lit > 20, `${n} rendered an (almost) black frame`);
+  }
+});
+
 test.after(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
