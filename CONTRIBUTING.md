@@ -20,3 +20,5 @@ Run both before opening a pull request; CI runs the same commands.
 - If you change behaviour (renderer flags, output, error messages, math helpers), add or update a test in
   `scripts/selftest.mjs` that would fail without your change.
 - Update the README and `references/` when a user-visible option changes.
+- A release moves the `[Unreleased]` CHANGELOG entries under the new version and bumps `VERSION` in
+  `scripts/render.mjs` to match (`--version` prints it; the self-test checks the two agree).

@@ -57,6 +57,9 @@ that uses them needs internet.
   they may be wrong. Fix the errors listed, or pass `--allow-errors` if they are harmless.
 - `contact sheet: drawtext failed, writing it without time labels`: the ffmpeg build has no `drawtext` (check
   `--doctor`) or no font was found. The sheet is still written; install a full FFmpeg build to get the labels.
+- `--start Ns is at or past the end of the scene`: the range starts after `window.__duration`. Pick an earlier `--start`,
+  or pass `--end`/`--duration` to render past the scene's own length. `--end` must be after `--start`; with both
+  `--end` and `--duration`, `--end` wins and a warning says so.
 - Ctrl+C (SIGINT) or SIGTERM stops Chrome and ffmpeg and deletes the temporary `<out>.work` folder; the exit code is
   130 for Ctrl+C and 143 for SIGTERM. `--out` is only written when a render finishes, so just run it again.
 
