@@ -727,17 +727,24 @@ async function main() {
     fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
     const preset = o.preset && o.preset !== true ? String(o.preset) : 'veryfast';
 
+    // Every output converts RGB to YUV with the BT.709 matrix and is tagged BT.709, limited range: untagged HD video is
+    // assumed to be BT.709 by players, while ffmpeg's default RGB to YUV matrix is BT.601, which shifts saturated colours.
+    // setparams as well as the encoder flags: newer ffmpeg takes the tags from the frames, which would say "unknown".
+    const bt709 = (pixFmt) => ({
+      vf: `scale=out_color_matrix=bt709:out_range=tv,format=${pixFmt},setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv`,
+      args: ['-pix_fmt', pixFmt, '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv'],
+    });
     const encoder = () => {
-      if (alpha && ext === '.webm') return { vf: 'format=yuva420p', args: ['-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-crf', String(Math.max(crf + 6, 24)), '-b:v', '0', '-auto-alt-ref', '0', '-row-mt', '1', '-deadline', 'good', '-cpu-used', '4'] };
-      if (alpha) return { vf: 'format=yuva444p10le', args: ['-c:v', 'prores_ks', '-profile:v', '4444', '-pix_fmt', 'yuva444p10le', '-vendor', 'apl0'] };
-      // Convert with the BT.709 matrix and tag the stream as BT.709: untagged HD video is assumed to be BT.709 by players,
-      // while ffmpeg's default RGB to YUV matrix is BT.601, which shifts saturated colours (reds and greens most).
-      return {
-        // setparams as well as the encoder flags: newer ffmpeg takes the tags from the frames, which would say "unknown".
-        vf: 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv',
-        args: ['-c:v', 'libx264', '-preset', preset, '-crf', String(crf), '-pix_fmt', 'yuv420p',
-          '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-movflags', '+faststart'],
-      };
+      if (alpha && ext === '.webm') {
+        const c = bt709('yuva420p');
+        return { vf: c.vf, args: ['-c:v', 'libvpx-vp9', ...c.args, '-crf', String(Math.max(crf + 6, 24)), '-b:v', '0', '-auto-alt-ref', '0', '-row-mt', '1', '-deadline', 'good', '-cpu-used', '4'] };
+      }
+      if (alpha) {
+        const c = bt709('yuva444p10le');
+        return { vf: c.vf, args: ['-c:v', 'prores_ks', '-profile:v', '4444', ...c.args, '-vendor', 'apl0'] };
+      }
+      const c = bt709('yuv420p');
+      return { vf: c.vf, args: ['-c:v', 'libx264', '-preset', preset, '-crf', String(crf), ...c.args, '-movflags', '+faststart'] };
     };
 
     let done = 0;
