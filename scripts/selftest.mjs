@@ -2,7 +2,7 @@
 /**
  * selftest.mjs - end-to-end checks for the renderer and the animation helpers.
  *
- *   node scripts/selftest.mjs            run everything (about 1 minute, software WebGL is fine)
+ *   node scripts/selftest.mjs            run everything (about 2 minutes, software WebGL is fine)
  *
  * Uses only Node's built-in test runner, ffmpeg/ffprobe and Chrome. Needs no network and no npm packages.
  */
@@ -281,6 +281,14 @@ test('switches before the scene path do not swallow it; a missing scene fails', 
   const help = run(['--help']);
   assert.equal(help.code, 0, help.out);
   assert.match(help.out, /Usage/);
+  // Every flag the parser accepts is documented, so none is left accepted but unused.
+  const src = fs.readFileSync(render, 'utf8');
+  const known = [...src.match(/const KNOWN_FLAGS = new Set\(\[([\s\S]*?)\]\)/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  assert.ok(known.length > 20, 'KNOWN_FLAGS parsed');
+  for (const flag of known) assert.match(help.out, new RegExp(`--${flag}(?![\\w-])`), `--${flag} is in --help`);
+  const cache = run([smoke, '--cache', '--check', ...SIZE]); // the cache is on by default; --cache was accepted and ignored
+  assert.notEqual(cache.code, 0);
+  assert.match(cache.out, /Unknown option --cache\b/);
 });
 
 test('--size presets and WxH set output dimensions and allow --width/--height overrides', () => {
