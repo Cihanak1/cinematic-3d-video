@@ -53,5 +53,6 @@ dependency-free WebGL example).
 ## Debugging
 
 `render.mjs` prints page exceptions, `console.error`, failed loads (e.g. an unreachable CDN) and 404s. Use `--verbose`
-for `console.log` too. If the scene never becomes ready you get an error pointing back to this contract.
+for `console.log` too. If any of these happen during a render, the output is still written but the command exits
+non-zero with the list of errors; pass `--allow-errors` to accept the result anyway. If the scene never becomes ready you get an error pointing back to this contract.
 Add `?live` and open the served URL in a real browser to use the dev tools.

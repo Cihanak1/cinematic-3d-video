@@ -5,11 +5,14 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 ## [Unreleased]
 
 ### Added
+- `--allow-errors` lets a render exit 0 even when the page reported errors.
 - The repository is now a Claude Code plugin marketplace (`.claude-plugin/marketplace.json`): install with
   `/plugin install cinematic-3d-video --marketplace cumalibilgic/cinematic-3d-video`. The `git clone` install still
   works unchanged.
 
 ### Changed
+- A render now exits non-zero when the page throws outside `seek()`, calls `console.error` or fails a load while
+  rendering. The output is still written; the errors are listed at the end.
 - The README opens with badges, a one-line pitch and example prompts to paste (#26).
 
 ## [0.3.1] - 2026-11-29

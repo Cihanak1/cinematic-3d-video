@@ -51,6 +51,9 @@ that uses them needs internet.
   Use the suggested spelling, or check `node scripts/render.mjs --help`.
 - `CHROME_PATH does not exist: ...`: the variable points to a missing file and is used instead of auto-detection.
   Fix the path or unset it; `node scripts/render.mjs --doctor` shows which browser it finds (or the same error).
+- `the scene reported N error(s) during the render`: the page threw outside `seek()` (a timer, promise or `requestAnimationFrame`
+  callback), called `console.error`, or failed a load. The video or stills are written, but the exit code is 1 because
+  they may be wrong. Fix the errors listed, or pass `--allow-errors` if they are harmless.
 - Ctrl+C (SIGINT) or SIGTERM stops Chrome and ffmpeg and deletes the temporary `<out>.work` folder; the exit code is
   130 for Ctrl+C and 143 for SIGTERM. `--out` is only written when a render finishes, so just run it again.
 
