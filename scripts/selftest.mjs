@@ -182,9 +182,10 @@ test('--alpha writes a transparent ProRes 4444 .mov tagged BT.709', { skip: !has
   const px = firstFrameRGBA(f, 320, 180);
   assert.equal(px(2, 2)[3], 0, 'corner is transparent');
   assert.equal(px(160, 90)[3], 255, 'centre of the cube is opaque');
-  const { pix_fmt, ...tags } = colorTags(f);
+  const { pix_fmt, color_range, ...tags } = colorTags(f);
   assert.match(pix_fmt, /^yuva444p/); // the ProRes decoder reports 10 or 12 bit depending on the ffmpeg version
-  assert.deepEqual(tags, BT709);
+  assert.ok(color_range === 'tv' || color_range === undefined, color_range); // ProRes is always limited range; ffmpeg 6 does not report it
+  assert.deepEqual(tags, { color_space: 'bt709', color_transfer: 'bt709', color_primaries: 'bt709' });
 });
 
 test('starter --alpha --query alpha preserves transparent background', () => {
