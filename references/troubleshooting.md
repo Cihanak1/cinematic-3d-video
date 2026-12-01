@@ -30,7 +30,8 @@ that uses them needs internet.
   normal desktop with a GPU it should show your graphics card (`ANGLE (NVIDIA ... RTX ...)`). If it does not, update the
   GPU driver, close other Chrome headless instances, or try `--gl gpu` to see the real error instead of silently falling back.
 - No GPU and several CPU cores: `--workers 4` renders different parts of the video in parallel Chrome instances.
-- Lower the cost per frame: `--scale 1` while iterating, shadow `mapSize` 1024, fewer particles, lower bloom resolution.
+- Lower the cost per frame: `--scale 1` while iterating, shadow `mapSize` 1024, fewer particles, and `bloom: null` in
+  `createStage()` if the shot does not need the glow (the starter has no setting for the bloom resolution).
 - `--crf 18 --preset veryfast` is the default; slower presets cost minutes for tiny gains. For small files raise `--crf` (23-28).
 - Time budget: `frames x seconds-per-frame`. Measure with `--stills` or a 2-second `--start/--end` range first.
 

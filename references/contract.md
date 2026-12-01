@@ -23,8 +23,9 @@ dependency-free WebGL example).
    N sub-frames around the frame time (so `seek` may be called with times slightly before `start`, or beyond the
    end; hold values outside your timeline, as `seg()` and `keys()` do) and ffmpeg averages them. With `--workers N`
    different blocks of frames go to different Chrome instances and the parts are joined without re-encoding.
-5. ffmpeg encodes H.264 (`yuv420p` converted and tagged as BT.709, `+faststart`) into a `.partial.mp4` that is renamed only when ffmpeg exits cleanly,
-   so a stopped render never leaves a file that looks finished.
+5. ffmpeg encodes H.264 (`yuv420p` converted and tagged as BT.709, `+faststart`) into a temporary `<out>.work/` folder
+   (one part per worker, then joined and muxed with the audio). The result is moved to `--out` only when every step
+   succeeded and the folder is removed, so a stopped render never leaves a file that looks finished.
 
 ## Writing `seek(t)` correctly
 
