@@ -49,7 +49,30 @@ const firstFrameRGBA = (file, w, h, decoder) => {
 };
 const writeScene = (name, html) => { const d = path.join(tmp, name); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'index.html'), html); return path.join(d, 'index.html'); };
 
-test('toolchain doctor passes', () => { ok(['--doctor']); });
+test('toolchain doctor passes and lists ffprobe, encoders and drawtext', () => {
+  const out = ok(['--doctor']);
+  for (const label of ['ffprobe', 'ffmpeg encoder libx264', 'ffmpeg encoder libvpx-vp9', 'ffmpeg encoder prores_ks', 'ffmpeg filter drawtext']) {
+    assert.match(out, new RegExp(`^(OK|MISSING \\(optional\\))  ${label} `, 'm'), label);
+  }
+});
+
+test('doctor fails without libx264 and only warns about optional encoders and drawtext', { skip: process.platform === 'win32' && 'needs a shell-script ffmpeg' }, () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'fake-ffmpeg-'));
+  fs.writeFileSync(path.join(dir, 'ffmpeg'), '#!/bin/sh\ncase "$*" in *-encoders*) printf "%s\\n" "$FAKE_ENCODERS";; *-filters*) printf "%s\\n" "$FAKE_FILTERS";; esac\n', { mode: 0o755 });
+  const doctor = (encoders) => run(['--doctor'], { env: { ...process.env, PATH: dir + path.delimiter + process.env.PATH, FAKE_ENCODERS: encoders, FAKE_FILTERS: ' .. scale  V->V  Scale' } });
+
+  const x264only = doctor(' V....D libx264              libx264 H.264\n V....D libx264rgb           libx264 H.264 RGB');
+  assert.equal(x264only.code, 0, x264only.out);
+  assert.match(x264only.out, /^OK  ffmpeg encoder libx264 /m);
+  for (const name of ['encoder libvpx-vp9', 'encoder prores_ks', 'filter drawtext']) assert.match(x264only.out, new RegExp(`^MISSING \\(optional\\)  ffmpeg ${name} `, 'm'));
+  assert.match(x264only.out, /optional features marked above are unavailable/);
+
+  const none = doctor(' V....D libx264rgb           libx264 H.264 RGB\n VFS... prores_ks_vulkan     Apple ProRes');
+  assert.notEqual(none.code, 0, none.out);
+  assert.match(none.out, /^MISSING  ffmpeg encoder libx264 /m);
+  assert.match(none.out, /^MISSING \(optional\)  ffmpeg encoder prores_ks /m);
+  assert.match(none.out, /Toolchain is incomplete/);
+});
 
 test('math helpers', async () => {
   const m = await import(pathToFileURL(path.join(root, 'templates', 'starter', 'lib', 'math.js')));
