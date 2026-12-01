@@ -4,7 +4,15 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-01
+
+Renders that fail loudly, correct BT.709 colour, a stricter `--doctor`, and many small CLI and documentation fixes.
+Behaviour changes: a render now exits 1 when the page reports errors (`--allow-errors` restores the old exit code),
+`--cache` is gone (it did nothing), and video colours are tagged BT.709, so re-rendered files look slightly different
+in players (now correct).
+
 ### Added
+- A ready-made `cinematic-3d-video.zip` on each release for the web and desktop apps.
 - `references/formats.md` has a GIF recipe with `palettegen`/`paletteuse` (a palette built from the clip itself).
 - `--version` prints the renderer's version.
 - Progress goes to a new line about every 10% when stderr is not a terminal (CI, log files), instead of one line
@@ -152,7 +160,8 @@ First tagged release.
 - The Blender template no longer uses `use_nodes` on Blender 5 (deprecated, removed in 6.0) and enables only the
   devices of the chosen GPU backend.
 
-[Unreleased]: https://github.com/cumalibilgic/cinematic-3d-video/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/cumalibilgic/cinematic-3d-video/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/cumalibilgic/cinematic-3d-video/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/cumalibilgic/cinematic-3d-video/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/cumalibilgic/cinematic-3d-video/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/cumalibilgic/cinematic-3d-video/compare/v0.1.1...v0.2.0
