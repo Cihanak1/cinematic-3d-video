@@ -595,4 +595,38 @@ test('an example copied into a copy of the starter renders without --root', () =
   }
 });
 
+test('the examples are transparent with --alpha --query alpha (no fog or floor)', () => {
+  for (const n of ['title-reveal', 'product-turntable', 'fly-through', 'audio-reactive']) {
+    const d = path.join(tmp, `alpha-${n}`);
+    ok([path.join(root, 'examples', n, 'index.html'), '--root', root, '--stills', '3', '--alpha', '--query', 'alpha', '--out', d, ...SIZE]);
+    const px = firstFrameRGBA(path.join(d, 'frame_003.00s.png'), 320, 180);
+    let clear = 0, total = 0;
+    for (let y = 0; y < 180; y += 4) for (let x = 0; x < 320; x += 4) { total++; clear += px(x, y)[3] === 0; }
+    assert.ok(clear / total > 0.4, `${n}: only ${Math.round(100 * clear / total)}% of the frame is transparent`);
+    assert.ok(clear / total < 0.98, `${n}: the subject is missing`);
+  }
+});
+
+test('the starter eases its camera position and look target the same way', () => {
+  const html = fs.readFileSync(path.join(root, 'templates', 'starter', 'index.html'), 'utf8');
+  const pos = /keys\(camPath, t, (ease\.\w+)\)/.exec(html), look = /keys\(lookPath, t(?:, (ease\.\w+))?\)/.exec(html);
+  assert.ok(pos && look, 'camera keyframe calls found');
+  assert.equal(look[1], pos[1], 'lookPath uses a different easing (none means the inOutCubic default)');
+});
+
+test('the GIF recipe in references/formats.md runs and writes a looping GIF', () => {
+  const md = fs.readFileSync(path.join(root, 'references', 'formats.md'), 'utf8');
+  const line = md.split('\n').map((l) => l.trim()).find((l) => l.startsWith('ffmpeg -i video.mp4') && l.includes('palettegen'));
+  assert.ok(line, 'GIF recipe found');
+  const dir = fs.mkdtempSync(path.join(tmp, 'gif-'));
+  ok([smoke, '--out', path.join(dir, 'video.mp4'), '--duration', '0.5', ...SIZE]);
+  const args = line.match(/"[^"]*"|\S+/g).slice(1).map((a) => a.replace(/^"|"$/g, ''));
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...args], { cwd: dir, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const { video } = probe(path.join(dir, 'clip.gif'));
+  assert.equal(video.codec_name, 'gif');
+  assert.equal(video.width, 640);
+  assert.ok(Number(video.nb_read_frames) >= 7, `${video.nb_read_frames} frames`);
+});
+
 test.after(() => { fs.rmSync(tmp, { recursive: true, force: true }); });

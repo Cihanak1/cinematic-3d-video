@@ -128,7 +128,7 @@ function update(t) {
 
   const [cx, cy, cz] = keys(camPath, t, ease.inOutSine);
   camera.position.set(cx, cy, cz);
-  camera.lookAt(...keys(lookPath, t));
+  camera.lookAt(...keys(lookPath, t, ease.inOutSine)); // same easing as the position, so the aim does not lag or lead
 
   const a = seg(t, 4.6, 1.0, ease.outCubic), b = 1 - seg(t, 7.2, 0.7, ease.inOutSine);
   titleEl.style.opacity = String(clamp01(a * b));

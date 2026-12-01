@@ -33,7 +33,8 @@ import { THREE, createStage, installTimeline, ease, seg, keys } from '../../temp
 const DURATION = 5;
 const stage = createStage({ background: 0x0b0d12, fov: 32, envIntensity: 0.55, bloom: { strength: 0.35, radius: 0.4, threshold: 1.2 } });
 const { scene, camera } = stage;
-scene.fog = new THREE.Fog(0x0b0d12, 10, 20);
+// --alpha (--query alpha): no fog or floor, so only the subject is opaque (as in the starter)
+if (!stage.alpha) scene.fog = new THREE.Fog(0x0b0d12, 10, 20);
 
 const product = new THREE.Group();
 scene.add(product);
@@ -74,7 +75,7 @@ const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 64), new THREE.MeshLam
 floor.rotation.x = -Math.PI / 2;
 floor.position.y = -0.4;
 floor.receiveShadow = true;
-scene.add(floor);
+if (!stage.alpha) scene.add(floor);
 
 // ---- studio lights: soft key with shadow, cool fill, violet back light ---------------------------------
 const key = new THREE.SpotLight(0xffffff, 120, 0, 0.32, 0.9, 2);
