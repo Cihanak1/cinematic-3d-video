@@ -69,7 +69,7 @@ that uses them needs internet.
 ## ffmpeg
 - `ffmpeg not found on PATH`: install it and reopen the terminal.
 - Output plays but is huge: raise `--crf`. Output looks soft: lower `--crf` (16-18) and use `--scale 2`.
-- Colours look shifted in a player compared with the browser preview: MP4 output is converted with the BT.709 matrix
-  and tagged BT.709 (`ffprobe` shows `color_space=bt709`). If you re-encode it yourself, keep
+- Colours look shifted in a player compared with the browser preview: every video output (MP4, and WebM/MOV with
+  `--alpha`) is converted with the BT.709 matrix and tagged BT.709 (`ffprobe` shows `color_space=bt709`). If you re-encode it yourself, keep
   `-colorspace bt709 -color_primaries bt709 -color_trc bt709` so players do not guess.
 - The MP4 will not play on a phone: the pipeline already uses `yuv420p` and `+faststart`; check the file with `ffprobe` and re-render only if the size/fps differ from what you asked for.
