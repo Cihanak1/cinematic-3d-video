@@ -168,6 +168,42 @@ test('--start/--end renders only that range', () => {
   assert.equal(probe(f).video.nb_read_frames, '10');
 });
 
+test('--start past the scene end, --end before --start and --end with --duration are reported clearly', () => {
+  const scene = writeScene('range-errors', '<!doctype html><script>window.__duration=1;window.seek=()=>{};window.__ready=true;</script>');
+  const past = run([scene, '--out', path.join(tmp, 'past.mp4'), '--start', '5', ...SIZE]);
+  assert.notEqual(past.code, 0);
+  assert.match(past.out, /--start 5s is at or past the end of the scene \(window\.__duration = 1s\)/);
+  assert.doesNotMatch(past.out, /Unknown duration/);
+  const backwards = run([scene, '--out', path.join(tmp, 'back.mp4'), '--start', '0.8', '--end', '0.5', ...SIZE]);
+  assert.notEqual(backwards.code, 0);
+  assert.match(backwards.out, /--end \(0\.5s\) must be after --start \(0\.8s\)/);
+  const f = path.join(tmp, 'end-and-duration.mp4');
+  const both = ok([smoke, '--out', f, '--end', '0.5', '--duration', '2', ...SIZE]);
+  assert.match(both, /using --end 0\.5s and ignoring --duration 2s/);
+  assert.equal(probe(f).video.nb_read_frames, '15');
+});
+
+test('stills whose times round to the same two decimals get different files', () => {
+  const d = path.join(tmp, 'stills-close');
+  ok([smoke, '--stills', '0.001,0.004,0.5', '--out', d, ...SIZE]);
+  assert.deepEqual(fs.readdirSync(d).sort(), ['frame_000.001s.png', 'frame_000.004s.png', 'frame_000.50s.png']);
+});
+
+test('progress is printed line by line when stderr is not a terminal', () => {
+  const out = ok([smoke, '--out', path.join(tmp, 'progress.mp4'), '--duration', '1', ...SIZE]);
+  assert.doesNotMatch(out, /\r/);
+  const lines = out.split('\n').filter((l) => /^\s*frame \d+\/30 /.test(l));
+  assert.ok(lines.length >= 5 && lines.length <= 11, lines.join('\n'));
+  assert.match(lines.at(-1), /frame 30\/30 /);
+});
+
+test('--version prints the newest released version from the CHANGELOG', () => {
+  const r = run(['--version']);
+  assert.equal(r.code, 0, r.out);
+  const released = /^## \[(\d+\.\d+\.\d+)\]/m.exec(fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8'))[1];
+  assert.equal(r.out.trim(), released);
+});
+
 test('--blur keeps the frame count', () => {
   const f = path.join(tmp, 'blur.mp4');
   ok([smoke, '--out', f, '--duration', '1', '--blur', '4', ...SIZE]);

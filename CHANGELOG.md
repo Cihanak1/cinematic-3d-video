@@ -5,6 +5,9 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 ## [Unreleased]
 
 ### Added
+- `--version` prints the renderer's version.
+- Progress goes to a new line about every 10% when stderr is not a terminal (CI, log files), instead of one line
+  rewritten with carriage returns.
 - `--doctor` also checks `ffprobe`, the `libx264` encoder (both required), and the `libvpx-vp9` and `prores_ks` encoders
   and the `drawtext` filter (optional: they only switch off `--alpha` WebM/MOV and `--sheet` labels).
 - `--allow-errors` lets a render exit 0 even when the page reported errors.
@@ -19,6 +22,10 @@ All notable changes to this project are listed here. Versions follow [Semantic V
   rejected as an unknown option.
 
 ### Fixed
+- `--start` at or past the scene's `window.__duration` names the problem instead of "Unknown duration"; `--end` before
+  `--start` is rejected up front, and `--end` with `--duration` warns that `--end` wins.
+- Stills whose times round to the same two decimals (`0.001,0.004`) no longer overwrite each other: the file name
+  gets more decimals only when needed (`frame_000.001s.png`).
 - `--sheet` time labels work on Windows: ffmpeg's `drawtext` crashed there without a font file and the sheet was
   silently written without labels. A sheet is also written for a single still now, and a failed label pass is reported.
 - Docs match the code: `references/contract.md` describes the `<out>.work/` folder instead of a `.partial.mp4` file,
