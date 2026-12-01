@@ -11,6 +11,7 @@
  *
  * Usage
  *   node render.mjs --doctor                              check the local toolchain
+ *   node render.mjs --help                                this text
  *   node render.mjs scene.html --check                    verify scene contract and WebGL without rendering
  *   node render.mjs scene.html --out video.mp4 [options]      render a video
  *   node render.mjs scene.html --stills 0,2.5,5 --out stills  render PNG stills for a quick look
@@ -56,10 +57,10 @@ const KNOWN_FLAGS = new Set([
   'doctor', 'help', 'root', 'serve', 'port', 'size', 'width', 'height', 'fps', 'scale',
   'stills', 'sheet', 'check', 'alpha', 'out', 'png', 'blur', 'shutter', 'workers',
   'timeout', 'crf', 'preset', 'start', 'end', 'duration', 'gl', 'audio', 'query',
-  'cache', 'no-cache', 'cache-dir', 'verbose', 'allow-errors',
+  'no-cache', 'cache-dir', 'verbose', 'allow-errors',
 ]);
 // Switches that never take a value: `--check scene.html` must not read the scene path as the value of --check.
-const BOOLEAN_FLAGS = new Set(['doctor', 'help', 'serve', 'sheet', 'check', 'alpha', 'png', 'verbose', 'cache', 'no-cache', 'allow-errors']);
+const BOOLEAN_FLAGS = new Set(['doctor', 'help', 'serve', 'sheet', 'check', 'alpha', 'png', 'verbose', 'no-cache', 'allow-errors']);
 
 function closestFlag(name) {
   let best = null, bestDist = 4;
@@ -599,7 +600,7 @@ async function main() {
   const { server, port } = await startServer(root);
   const origin = `http://127.0.0.1:${port}`;
   const url = `${origin}/${rel}${o.query && o.query !== true ? '?' + String(o.query).replace(/^\?/, '') : ''}`;
-  const cache = o.cache === false || o['no-cache'] ? null
+  const cache = o['no-cache'] ? null
     : { dir: o['cache-dir'] && o['cache-dir'] !== true ? path.resolve(o['cache-dir']) : path.join(os.homedir(), '.cache', 'cinematic-3d-video'), origin };
 
   const sessions = [];
