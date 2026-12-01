@@ -730,7 +730,14 @@ async function main() {
     const encoder = () => {
       if (alpha && ext === '.webm') return { vf: 'format=yuva420p', args: ['-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-crf', String(Math.max(crf + 6, 24)), '-b:v', '0', '-auto-alt-ref', '0', '-row-mt', '1', '-deadline', 'good', '-cpu-used', '4'] };
       if (alpha) return { vf: 'format=yuva444p10le', args: ['-c:v', 'prores_ks', '-profile:v', '4444', '-pix_fmt', 'yuva444p10le', '-vendor', 'apl0'] };
-      return { vf: 'format=yuv420p', args: ['-c:v', 'libx264', '-preset', preset, '-crf', String(crf), '-pix_fmt', 'yuv420p', '-movflags', '+faststart'] };
+      // Convert with the BT.709 matrix and tag the stream as BT.709: untagged HD video is assumed to be BT.709 by players,
+      // while ffmpeg's default RGB to YUV matrix is BT.601, which shifts saturated colours (reds and greens most).
+      return {
+        // setparams as well as the encoder flags: newer ffmpeg takes the tags from the frames, which would say "unknown".
+        vf: 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv',
+        args: ['-c:v', 'libx264', '-preset', preset, '-crf', String(crf), '-pix_fmt', 'yuv420p',
+          '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-movflags', '+faststart'],
+      };
     };
 
     let done = 0;
