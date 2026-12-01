@@ -33,6 +33,7 @@
  *   --query "a=1&b"              append a query string to the scene URL (the page can read it from location.search)
  *   --port 5173                  port for --serve (default 5173; 0 for a random free port)
  *   --verbose                    print the page's console.log output as well
+ *   --allow-errors               exit 0 even if the page threw, logged console.error or failed a load during the render
  *   --blur 8 --shutter 0.5       motion blur: average N sub-frames spread over a shutter of 0.5 frame
  *   --alpha                      transparent background; out must end in .webm (VP9) or .mov (ProRes 4444)
  *   --workers 4                  render with N parallel Chrome instances (big win on software WebGL / many cores)
@@ -55,10 +56,10 @@ const KNOWN_FLAGS = new Set([
   'doctor', 'help', 'root', 'serve', 'port', 'size', 'width', 'height', 'fps', 'scale',
   'stills', 'sheet', 'check', 'alpha', 'out', 'png', 'blur', 'shutter', 'workers',
   'timeout', 'crf', 'preset', 'start', 'end', 'duration', 'gl', 'audio', 'query',
-  'cache', 'no-cache', 'cache-dir', 'verbose',
+  'cache', 'no-cache', 'cache-dir', 'verbose', 'allow-errors',
 ]);
 // Switches that never take a value: `--check scene.html` must not read the scene path as the value of --check.
-const BOOLEAN_FLAGS = new Set(['doctor', 'help', 'serve', 'sheet', 'check', 'alpha', 'png', 'verbose', 'cache', 'no-cache']);
+const BOOLEAN_FLAGS = new Set(['doctor', 'help', 'serve', 'sheet', 'check', 'alpha', 'png', 'verbose', 'cache', 'no-cache', 'allow-errors']);
 
 function closestFlag(name) {
   let best = null, bestDist = 4;
@@ -668,6 +669,17 @@ async function main() {
       return;
     }
 
+    // Exceptions thrown outside seek() (timers, promises, rAF callbacks), console.error and failed loads do not stop
+    // the render, so they are counted here and turn the exit code non-zero once the output has been written.
+    const failOnPageErrors = (used) => {
+      const errs = used.flatMap((s) => s.errors);
+      if (!errs.length) return;
+      const shown = errs.slice(0, 10).join('\n  - ') + (errs.length > 10 ? `\n  - ... and ${errs.length - 10} more` : '');
+      const list = `the scene reported ${errs.length} error(s) during the render:\n  - ${shown}`;
+      if (o['allow-errors']) { console.error(`Warning: ${list}\n(--allow-errors: exiting with code 0)`); return; }
+      die(`${list}\nThe output was written but may be wrong. Fix the scene, or pass --allow-errors to accept it.`);
+    };
+
     const grab = async (S, t) => {
       await evaluate(S, `(async () => { window.seek(${t}); await Promise.race([new Promise(r => requestAnimationFrame(() => r())), new Promise(r => setTimeout(r, 500))]); })()`);
       const shot = await withTimeout(S('Page.captureScreenshot', usePng || stills ? { format: 'png', optimizeForSpeed: true } : { format: 'jpeg', quality: 92 }),
@@ -703,6 +715,7 @@ async function main() {
         if (r.status !== 0) console.error('could not build the contact sheet: ' + r.stderr);
         else console.error(`wrote ${path.join(out, 'sheet.png')} (${cols}x${rows})`);
       }
+      failOnPageErrors([probe]);
       return;
     }
 
@@ -797,6 +810,7 @@ async function main() {
     }
     fs.renameSync(video, out);
     console.error(`Done: ${out}  (${((Date.now() - started) / 1000).toFixed(1)} s)`);
+    failOnPageErrors(pool);
   } finally {
     process.off('SIGINT', onSignal);
     process.off('SIGTERM', onSignal);
