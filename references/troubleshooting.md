@@ -55,6 +55,8 @@ that uses them needs internet.
 - `the scene reported N error(s) during the render`: the page threw outside `seek()` (a timer, promise or `requestAnimationFrame`
   callback), called `console.error`, or failed a load. The video or stills are written, but the exit code is 1 because
   they may be wrong. Fix the errors listed, or pass `--allow-errors` if they are harmless.
+- `contact sheet: drawtext failed, writing it without time labels`: the ffmpeg build has no `drawtext` (check
+  `--doctor`) or no font was found. The sheet is still written; install a full FFmpeg build to get the labels.
 - Ctrl+C (SIGINT) or SIGTERM stops Chrome and ffmpeg and deletes the temporary `<out>.work` folder; the exit code is
   130 for Ctrl+C and 143 for SIGTERM. `--out` is only written when a render finishes, so just run it again.
 
