@@ -59,8 +59,10 @@ git clone https://github.com/cumalibilgic/cinematic-3d-video ~/.claude/skills/ci
 git clone https://github.com/cumalibilgic/cinematic-3d-video "$env:USERPROFILE\.claude\skills\cinematic-3d-video"
 ```
 
-**Claude.ai / masaüstü uygulaması:** `cinematic-3d-video` klasörünü zipleyip *Ayarlar, Yetenekler (Skills)* bölümünden
-yükle. Skill'in Node, ffmpeg ve Chrome çalıştırabilen bir oturumda olması gerekir (en rahatı Claude Code).
+**Claude.ai / masaüstü uygulaması:** son sürümdeki
+[`cinematic-3d-video.zip`](https://github.com/cumalibilgic/cinematic-3d-video/releases/latest/download/cinematic-3d-video.zip)
+dosyasını indirip *Ayarlar, Yetenekler (Skills)* bölümünden yükle. Kendin hazırlamak istersen `cinematic-3d-video`
+klasörünü ziple. Skill'in Node, ffmpeg ve Chrome çalıştırabilen bir oturumda olması gerekir (en rahatı Claude Code).
 Zip'in içinde, `SKILL.md` dosyasını barındıran `cinematic-3d-video` klasörü olmalı.
 
 **Gereksinimler (Windows):**

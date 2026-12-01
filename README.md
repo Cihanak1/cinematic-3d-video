@@ -60,8 +60,10 @@ git clone https://github.com/cumalibilgic/cinematic-3d-video ~/.claude/skills/ci
 git clone https://github.com/cumalibilgic/cinematic-3d-video "$env:USERPROFILE\.claude\skills\cinematic-3d-video"
 ```
 
-**Claude.ai / desktop app:** zip the `cinematic-3d-video` folder (the zip must contain that folder with `SKILL.md`
-inside) and upload it under *Settings, Capabilities, Skills*. The skill needs a session that can run Node, ffmpeg and
+**Claude.ai / desktop app:** download
+[`cinematic-3d-video.zip`](https://github.com/cumalibilgic/cinematic-3d-video/releases/latest/download/cinematic-3d-video.zip)
+from the latest release and upload it under *Settings, Capabilities, Skills*. To build it yourself, zip the
+`cinematic-3d-video` folder (the zip must contain that folder with `SKILL.md` inside). The skill needs a session that can run Node, ffmpeg and
 Chrome, so it works best in Claude Code or a desktop session with code execution.
 
 ## What to ask
