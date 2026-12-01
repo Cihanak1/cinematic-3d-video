@@ -14,7 +14,8 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 
 ### Fixed
 - MP4 output is now converted from RGB with the BT.709 matrix and tagged BT.709 (`yuv420p`, limited range). With the default
-  JPEG capture it used to be BT.601 full range (`yuvj420p`) without primaries or transfer tags, so saturated colours shifted in players.
+  JPEG capture it used to be BT.601 full range (`yuvj420p`) without primaries or transfer tags, so saturated colours shifted in players. Transparent WebM (VP9) and MOV (ProRes 4444) output from `--alpha` is
+  converted and tagged the same way, and so is the ffmpeg line in `references/blender.md` and `render_blender.py`.
 
 ### Changed
 - A render now exits non-zero when the page throws outside `seek()`, calls `console.error` or fails a load while
