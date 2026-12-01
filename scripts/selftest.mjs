@@ -190,6 +190,27 @@ test('stills and contact sheet', () => {
   assert.deepEqual(fs.readdirSync(d).sort(), ['frame_000.00s.png', 'frame_000.50s.png', 'frame_001.00s.png', 'sheet.png']);
 });
 
+test('--sheet labels the stills and is written for a single still too', () => {
+  // On Windows drawtext crashed without a font file and the sheet silently lost its labels; one still wrote no sheet.
+  const scene = writeScene('sheet-white', '<!doctype html><body style="margin:0;background:#fff"><script>window.__duration=1;window.seek=()=>{};window.__ready=true;</script>');
+  const labelled = (file, w, h) => {
+    const px = firstFrameRGBA(file, w, h);
+    let dark = 0;
+    for (let y = 9; y < 20; y++) for (let x = 9; x < 30; x++) dark += px(x, y)[0] < 200;
+    return dark > 20;
+  };
+  const two = path.join(tmp, 'sheet-two');
+  ok([scene, '--stills', '0,0.5', '--sheet', '--out', two, ...SIZE]);
+  assert.ok(labelled(path.join(two, 'sheet.png'), 640, 180), 'no time label box on a two-still sheet');
+
+  const d = path.join(tmp, 'sheet-one');
+  const out = ok([scene, '--stills', '0.5', '--sheet', '--out', d, ...SIZE]);
+  assert.doesNotMatch(out, /without time labels/);
+  assert.deepEqual(fs.readdirSync(d).sort(), ['frame_000.50s.png', 'sheet.png']);
+  assert.ok(labelled(path.join(d, 'sheet.png'), 320, 180), 'no time label box on a one-still sheet');
+  assert.ok(firstFrameRGBA(path.join(d, 'sheet.png'), 320, 180)(300, 160)[0] > 250, 'rest of the cell is the white still');
+});
+
 test('--alpha writes a transparent WebM', { skip: !hasEncoder('libvpx-vp9') }, () => {
   const f = path.join(tmp, 'alpha.webm');
   ok([smoke, '--out', f, '--duration', '0.5', '--alpha', '--query', 'alpha', ...SIZE]);
