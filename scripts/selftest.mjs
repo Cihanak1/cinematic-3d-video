@@ -308,6 +308,39 @@ test('--check verifies valid scenes and fails on contract or page errors', () =>
   assert.match(r3.out, /bad asset/);
 });
 
+test('page errors during a render exit non-zero unless --allow-errors', () => {
+  // Errors thrown outside seek() and console.error do not stop the render, so they used to pass silently.
+  const scene = writeScene('render-errors', `<!doctype html><meta charset=utf-8><body style="margin:0"><canvas id=c></canvas><script>
+    const c = document.getElementById('c'); c.width = innerWidth; c.height = innerHeight; const g = c.getContext('2d');
+    window.__duration = 1;
+    window.seek = (t) => {
+      g.fillStyle = '#08f'; g.fillRect(0, 0, c.width, c.height);
+      if (t >= 0.5 && !window.__failed) { window.__failed = true; console.error('texture missing'); setTimeout(() => { throw new Error('async boom'); }); }
+    };
+    window.seek(0); window.__ready = true;</script>`);
+  const f = path.join(tmp, 'errors.mp4');
+  const r = run([scene, '--out', f, ...SIZE]);
+  assert.notEqual(r.code, 0, r.out);
+  assert.match(r.out, /reported 2 error\(s\) during the render/);
+  assert.match(r.out, /texture missing/);
+  assert.match(r.out, /async boom/);
+  assert.match(r.out, /--allow-errors/);
+  assert.ok(fs.existsSync(f), 'the video is still written');
+  assert.equal(probe(f).video.nb_read_frames, '30');
+
+  const allowed = run([scene, '--out', path.join(tmp, 'errors-allowed.mp4'), '--allow-errors', ...SIZE]);
+  assert.equal(allowed.code, 0, allowed.out);
+  assert.match(allowed.out, /Warning: the scene reported 2 error/);
+
+  const d = path.join(tmp, 'errors-stills');
+  const s = run([scene, '--stills', '0,0.6', '--out', d, ...SIZE]);
+  assert.notEqual(s.code, 0, s.out);
+  assert.match(s.out, /texture missing/);
+  assert.ok(fs.existsSync(path.join(d, 'frame_000.60s.png')), 'stills are still written');
+  ok([scene, '--stills', '0,0.6', '--out', path.join(tmp, 'errors-stills-ok'), '--allow-errors', ...SIZE]);
+  ok([scene, '--stills', '0.2', '--out', path.join(tmp, 'errors-stills-clean'), ...SIZE]); // no error before t = 0.5
+});
+
 test('--audio: envelope reaches the page and the track is muxed (and offset by --start)', () => {
   const wav = path.join(tmp, 'a.wav');
   // 1 s of silence followed by 1 s of a loud tone
