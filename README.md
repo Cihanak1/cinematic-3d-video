@@ -174,6 +174,8 @@ node scripts/render.mjs examples/title-reveal/index.html --root . --out title.mp
 node scripts/render.mjs examples/audio-reactive/index.html --root . --audio track.mp3 --out pulse.mp4
 ```
 
+To use one outside this repository, copy `templates/starter/`, replace its `index.html` with the example's and change every `../../templates/starter/` in it to `./`.
+
 ## The page contract in one paragraph
 
 Any web page that defines `window.seek(t)` (draw the frame for time `t` in seconds, synchronously),
