@@ -5,6 +5,7 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 ## [Unreleased]
 
 ### Added
+- `references/formats.md` has a GIF recipe with `palettegen`/`paletteuse` (a palette built from the clip itself).
 - `--version` prints the renderer's version.
 - Progress goes to a new line about every 10% when stderr is not a terminal (CI, log files), instead of one line
   rewritten with carriage returns.
@@ -22,6 +23,10 @@ All notable changes to this project are listed here. Versions follow [Semantic V
   rejected as an unknown option.
 
 ### Fixed
+- The product-turntable, fly-through and audio-reactive examples skip their fog and floor with `--query alpha`, so
+  `--alpha` renders of them are transparent around the subject, as the starter's are.
+- The starter eases its camera look target with `inOutSine` like the camera position (it used the `inOutCubic`
+  default), so the aim no longer lags or leads the move.
 - `--start` at or past the scene's `window.__duration` names the problem instead of "Unknown duration"; `--end` before
   `--start` is rejected up front, and `--end` with `--duration` warns that `--end` wins.
 - Stills whose times round to the same two decimals (`0.001,0.004`) no longer overwrite each other: the file name
