@@ -101,4 +101,11 @@ subsurface skin, fluid/cloth/smoke simulation, fully photoreal product shots. Mu
 | `references/formats.md` | several scenes in one video, audio or music-reactive scenes, transparent video, GIF/WebM copies |
 | `references/troubleshooting.md` | black frames, slow renders, CDN/offline setup, Windows/macOS/Linux quirks, odd sizes |
 | `references/blender.md` | photoreal or simulation work |
+| `examples/title-reveal/index.html` | logo or title reveals, intros and outros: emblem turn-in, sparks, title fade |
+| `examples/product-turntable/index.html` | product showcases: turntable spin, studio light, reflective floor, side title |
+| `examples/fly-through/index.html` | camera fly-throughs, tunnels and travel shots along a path |
+| `examples/audio-reactive/index.html` | music videos and anything that pulses with `--audio` |
 | `scripts/render.mjs` | all options: `node scripts/render.mjs --help` |
+
+The examples load the starter's `lib/` and Three.js from `../../templates/starter/`, so in place they render from the
+skill folder with `--root .`. To use one outside this repository, copy `templates/starter/`, replace its `index.html` with the example's and change every `../../templates/starter/` in it to `./`.
