@@ -4,6 +4,14 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 
 ## [Unreleased]
 
+### Added
+- `evals/run.mjs` compares versions (git refs) of the skill: it runs the requests in `evals/prompts.json` with
+  `claude -p` and one pinned `--model`, each trial in a new empty project folder with auto memory, user settings,
+  account-synced plugins and MCP servers switched off, and reports cost in dollars, time, turns, input/output/cache
+  tokens and success (a playable video) per ref, with mean, min-max and the difference to the first ref. `--dry-run`
+  prints the plan and a cost estimate, `--blind` prepares a blind review of the videos and `--score` adds it up.
+  See `evals/README.md`. Release zips leave `evals/` out.
+
 ## [0.4.0] - 2026-12-01
 
 Renders that fail loudly, correct BT.709 colour, a stricter `--doctor`, and many small CLI and documentation fixes.

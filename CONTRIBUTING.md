@@ -20,6 +20,9 @@ Run both before opening a pull request; CI runs the same commands.
 - If you change behaviour (renderer flags, output, error messages, math helpers), add or update a test in
   `scripts/selftest.mjs` that would fail without your change.
 - Update the README and `references/` when a user-visible option changes.
+- A change meant to make the skill cheaper, faster or better (`SKILL.md`, `references/`, the starter) should come
+  with numbers: run `evals/run.mjs` on the main branch and on yours with the same model (see
+  [evals/README.md](evals/README.md); it costs money, so start with `--dry-run`).
 - A release moves the `[Unreleased]` CHANGELOG entries under the new version and bumps `VERSION` in
   `scripts/render.mjs` to match (`--version` prints it; the self-test checks the two agree). After the tag, attach the
   skill zip for the web and desktop apps to the GitHub release:

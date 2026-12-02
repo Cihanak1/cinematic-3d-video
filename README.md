@@ -151,6 +151,10 @@ It renders real videos and checks frame counts, motion blur, parallel workers, t
 muxing and the analysed loudness, the contact sheet, the offline cache and the error paths. GitHub Actions runs it
 on every push and also renders the starter scene, attaching its stills to the run so you can see the look.
 
+To measure what a change to the skill does to cost, time and the videos, `evals/run.mjs` runs the same requests
+through two versions (git refs) with the same model, each in an empty project folder with memory isolated. It calls
+the real model, so it costs money; start with `--dry-run`. See [evals/README.md](evals/README.md).
+
 To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## What is in the box
@@ -160,6 +164,7 @@ SKILL.md                    instructions Claude follows (workflow, scene rules, 
 .claude-plugin/             marketplace.json, so Claude Code can install this repository as a plugin
 scripts/render.mjs          deterministic renderer: Chrome DevTools + ffmpeg, no dependencies
 scripts/selftest.mjs        end-to-end tests (node scripts/selftest.mjs)
+evals/                      compares two versions of the skill on the same prompts and model (cost, time, videos)
 templates/smoke-test.html   dependency-free WebGL scene that checks the toolchain
 templates/starter/          Three.js starter: glossy hero, rings, particles, bloom, camera path, HTML title
                             (vendor/three holds Three.js r170, so it renders offline)
