@@ -98,6 +98,33 @@ export function createStage({
 }
 
 /**
+ * Lets `render.mjs --qa` check 3D text (a text mesh, a plane with a canvas texture) against the frame edges and the
+ * safe area, like HTML text: call it once per text object. The object's on-screen box is reported through
+ * window.__qaText() while it is visible, in front of the camera and at least 30% opaque.
+ */
+const trackedText = [];
+export function trackText(object, label, camera) {
+  trackedText.push({ object, label: String(label), camera });
+  window.__qaText = () => trackedText.flatMap(({ object, label, camera }) => {
+    for (let o = object; o; o = o.parent) if (!o.visible) return [];
+    const mats = [object.material].flat().filter(Boolean);
+    if (mats.length && mats.every((m) => m.transparent && m.opacity < 0.3)) return [];
+    const box = new THREE.Box3().setFromObject(object);
+    if (box.isEmpty()) return [];
+    camera.updateMatrixWorld();
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      const p = new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
+      if (p.clone().applyMatrix4(camera.matrixWorldInverse).z >= -camera.near) return []; // behind or at the camera
+      p.project(camera);
+      const x = ((p.x + 1) / 2) * innerWidth, y = ((1 - p.y) / 2) * innerHeight;
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+    }
+    return [{ text: label, x0, y0, x1, y1 }];
+  });
+}
+
+/**
  * Connects the scene to the renderer script.
  *   update(t)  - set every animated value for time t (seconds). Must be a pure function of t.
  *   render()   - draw the frame (stage.render)
