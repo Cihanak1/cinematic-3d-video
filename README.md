@@ -128,6 +128,10 @@ node scripts/render.mjs my-video/index.html --out reel.mp4 --size vertical
 # all stills in one image, to review a scene with a single look
 node scripts/render.mjs my-video/index.html --stills 0,2,4,6 --sheet --out my-video/stills
 
+# automatic checks: black, too dark or blown-out frames, frozen or flickering stretches, text outside the safe area;
+# warnings only (QA WARN lines and video.mp4.qa.json), --qa-strict makes them exit 1
+node scripts/render.mjs my-video/index.html --out video.mp4 --qa
+
 # cinematic motion blur: 8 sub-frames per frame, shutter open for half a frame
 node scripts/render.mjs my-video/index.html --out video.mp4 --blur 8 --shutter 0.5
 
@@ -144,11 +148,11 @@ node scripts/render.mjs my-video/index.html --out video.mp4 --audio track.mp3
 ## Testing
 
 ```bash
-node scripts/selftest.mjs     # about 2 minutes; needs Node, ffmpeg and Chrome, no network
+node scripts/selftest.mjs     # 2-3 minutes; needs Node, ffmpeg and Chrome, no network
 ```
 
 It renders real videos and checks frame counts, motion blur, parallel workers, the transparent WebM, audio
-muxing and the analysed loudness, the contact sheet, the offline cache and the error paths. GitHub Actions runs it
+muxing and the analysed loudness, the contact sheet, the `--qa` checks, the offline cache and the error paths. GitHub Actions runs it
 on every push and also renders the starter scene, attaching its stills to the run so you can see the look.
 
 To measure what a change to the skill does to cost, time and the videos, `evals/run.mjs` runs the same requests

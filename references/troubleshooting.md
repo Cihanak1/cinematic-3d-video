@@ -25,6 +25,30 @@ that uses them needs internet.
 - The first frame is black: `installTimeline` calls `seek(0)` once; custom scenes must do the same before `__ready = true`.
 - Lights/shadows flicker between frames: something depends on previous state or on `Math.random()`/real time.
 
+## QA warnings (`--qa`)
+`--qa` works with `--stills` and with a video render. It prints one line per problem and writes the details to
+`<out>.qa.json` (for stills `<out folder>.qa.json`). Lines start with `QA  WARN`, `QA  OK` (checks that passed) or `QA  NOTE`
+(worth knowing, not a fault). It only warns: the exit code stays 0 unless `--qa-strict` is given. It adds well under a
+second to a render: the picture checks read a 320 px grey copy of the finished file, and the text check runs in the
+same call that draws each frame.
+
+| Warning | What it means | Fix |
+|---|---|---|
+| `blank ... every frame is black` / `a flat colour` / `fully transparent` | Nothing was drawn | Look at the page log above; check `seek(t)` draws (see "Black, empty or flickering frames") and that the camera looks at the hero |
+| `blank ... the video starts/ends with ... frames` | More than 1 s of black or too dark frames at the start or end | Shorten the fade (0.5-0.8 s), or start the motion earlier |
+| `blank ... black frames at A-B s` | A black or too dark stretch longer than 0.5 s in the middle | Shorten the dip to black, or light the scene in that stretch |
+| `too dark` | The brightest pixel stays below about 15% grey: the frame reads as black on most screens | Raise `toneMappingExposure`, the key light or the environment; lift the background a little |
+| `blown-out ... up to N% of the frame is near white` | Over 20% of the frame is nearly white (from `--qa-white`, default 0.98) | Lower `toneMappingExposure` (0.7-0.9) or the bloom strength; keep bright backgrounds below pure white (#eef0f3, not #fff) |
+| `static ... nothing moves at A-B s` | More than 1 s without any change | Keep a slow drift going: camera creep, particles, a light sweep (`references/cinematography.md`) |
+| `flicker ... jump in brightness and straight back` | The whole frame or a quarter of it gets brighter or darker for one frame and returns | Something depends on real time, `Math.random()` or the previous frame; or a fast move strobes against a repeating pattern: slow it down or render with `--blur` |
+| `text "..." is cut off at the right edge` | Visible HTML text runs past the frame | Smaller font (in `vh`), shorter text, or `white-space: normal` with a max width |
+| `text "..." is inside the bottom 15% safe margin` | Text is closer to the edge than the safe area: 5% on every side, and for vertical video 10% at the top and 15% at the bottom, where social apps put their buttons and captions | Move it inwards (for vertical video, bottom at least `16vh`) |
+
+Text that is fainter than 30% opacity, entirely off screen, or out of place for less than 0.25 s (a title sliding in) is
+not reported. A single still, though, is always checked. `QA  NOTE  blank` lines say the first or last frames are black or
+dark for up to 1 s, which is normal for a fade in or out. `metrics` in the JSON file shows how close the clean
+checks came to their limits.
+
 ## Very slow rendering
 - The log line `WebGL renderer: ... SwiftShader` means software rendering (no GPU access). That is 10-50x slower. On a
   normal desktop with a GPU it should show your graphics card (`ANGLE (NVIDIA ... RTX ...)`). If it does not, update the
