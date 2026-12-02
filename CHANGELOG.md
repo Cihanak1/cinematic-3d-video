@@ -12,6 +12,11 @@ All notable changes to this project are listed here. Versions follow [Semantic V
   prints the plan and a cost estimate, `--blind` prepares a blind review of the videos and `--score` adds it up.
   See `evals/README.md`. Release zips leave `evals/` out.
 
+### Changed
+- `SKILL.md` tells Claude to derive a video's look (palette, light, camera, composition) from the brief alone, not
+  from other videos it remembers making: being different from them is not a goal, and the same brief should get a
+  result of the same quality.
+
 ## [0.4.0] - 2026-12-01
 
 Renders that fail loudly, correct BT.709 colour, a stricter `--doctor`, and many small CLI and documentation fixes.
