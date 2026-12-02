@@ -629,4 +629,196 @@ test('the GIF recipe in references/formats.md runs and writes a looping GIF', ()
   assert.ok(Number(video.nb_read_frames) >= 7, `${video.nb_read_frames} frames`);
 });
 
+// ---------------------------------------------------------------- evals/run.mjs (no model is called)
+const evalScript = path.join(root, 'evals', 'run.mjs');
+const evals = () => import(pathToFileURL(evalScript));
+const runEval = (args, opts = {}) => {
+  const r = spawnSync(process.execPath, [evalScript, ...args], { encoding: 'utf8', timeout: 180000, ...opts });
+  return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
+};
+
+test('evals: options, prompts and the --dry-run plan', async () => {
+  const ev = await evals();
+  const o = ev.parseArgs(['--ref', 'v0.4.0', '--ref=main', '--model', 'claude-opus-5-5', '--prompts', 'title-reveal, fly-through']);
+  assert.deepEqual(o.refs, ['v0.4.0', 'main']);
+  assert.deepEqual(o.prompts, ['title-reveal', 'fly-through']);
+  assert.equal(o.reps, 2);
+  assert.equal(o.timeoutMin, 20);
+  assert.equal(o.dryRun, false);
+  assert.equal(ev.parseArgs(['--ref', 'a', '--model', 'm', '--reps', '3', '--blind', '--dry-run']).reps, 3);
+  for (const [args, pattern] of [
+    [['--model', 'm'], /at least one --ref/],
+    [['--ref', 'a'], /--model is required/],
+    [['--ref', 'a', '--model', 'm', '--reps', '0'], /--reps must be a whole number/],
+    [['--ref', 'a', '--model', 'm', '--reps', '1.5'], /--reps must be a whole number/],
+    [['--ref', 'a', '--model', 'm', '--timeout', 'x'], /--timeout must be a number/],
+    [['--ref', 'a', '--model'], /--model needs a value/],
+    [['--ref', 'a', '--model', 'm', '--rpes', '2'], /Unknown option --rpes/],
+  ]) assert.throws(() => ev.parseArgs(args), pattern, args.join(' '));
+
+  const prompts = ev.loadPrompts();
+  assert.deepEqual(prompts.map((p) => p.id), ['title-reveal', 'product-turntable', 'fly-through', 'vertical-social', 'audio-reactive']);
+  assert.match(prompts.find((p) => p.id === 'vertical-social').prompt, /1080x1920/);
+  assert.deepEqual(prompts.find((p) => p.id === 'audio-reactive').files, { 'track.wav': 'beat' });
+  assert.throws(() => ev.selectPrompts(prompts, ['nope']), /unknown prompt id "nope"/);
+
+  // Refs alternate their order every rep, so neither version always runs first.
+  const order = ev.planTrials([{ name: 'a', sha: '1' }, { name: 'b', sha: '2' }], [{ id: 'p' }], 2).map((t) => t.ref);
+  assert.deepEqual(order, ['a', 'b', 'b', 'a']);
+
+  const out = path.join(tmp, 'eval-dry');
+  const r = runEval(['--ref', 'HEAD', '--model', 'claude-opus-5-5', '--prompts', 'title-reveal,vertical-social', '--dry-run', '--out', out, '--claude', path.join(tmp, 'no-such-claude.exe')]);
+  assert.equal(r.code, 0, r.out);
+  const head = String(spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).stdout).trim();
+  assert.match(r.out, new RegExp(`HEAD \\(${head.slice(0, 7)}\\) = baseline`));
+  assert.match(r.out, /trials\s+4 \(1 ref x 2 prompt x 2 rep\)/);
+  assert.match(r.out, /cost\s+about \$\d+\.\d+-\$\d+\.\d+ in total/);
+  assert.match(r.out, /may be noise/);
+  assert.match(r.out, /CLAUDE_CODE_DISABLE_AUTO_MEMORY=1, --setting-sources project,local/);
+  assert.ok(!fs.existsSync(out), 'a dry run writes nothing');
+  assert.match(runEval(['--ref', 'no-such-ref-xyz', '--model', 'm', '--dry-run']).out, /git ref not found: no-such-ref-xyz/);
+});
+
+test('evals: reads cost, turns and tokens from claude json and stream-json output', async () => {
+  const ev = await evals();
+  const result = {
+    type: 'result', subtype: 'success', is_error: false, num_turns: 12, duration_ms: 95000, total_cost_usd: 1.25,
+    permission_denials: [{ tool_name: 'WebFetch' }], subagent_stats: { spawned: 0 },
+    usage: { input_tokens: 1, output_tokens: 2, cache_creation_input_tokens: 3, cache_read_input_tokens: 4 },
+    modelUsage: {
+      'claude-opus-5-5': { inputTokens: 100, outputTokens: 2000, cacheReadInputTokens: 900000, cacheCreationInputTokens: 50000 },
+      'claude-haiku-5-5': { inputTokens: 10, outputTokens: 20, cacheReadInputTokens: 0, cacheCreationInputTokens: 5 },
+    },
+  };
+  const json = ev.parseClaudeOutput(JSON.stringify(result));
+  assert.equal(json.ok, true);
+  assert.equal(json.costUsd, 1.25);
+  assert.equal(json.turns, 12);
+  assert.deepEqual(json.tokens, { input: 110, output: 2020, cacheWrite: 50005, cacheRead: 900000 }); // summed over models
+  assert.equal(json.permissionDenials, 1);
+  assert.equal(json.skillLoaded, null); // no init line in plain json
+
+  const { modelUsage, ...noModelUsage } = result;
+  assert.deepEqual(ev.parseClaudeOutput(JSON.stringify(noModelUsage)).tokens, { input: 1, output: 2, cacheWrite: 3, cacheRead: 4 });
+
+  const lines = [
+    { type: 'system', subtype: 'init', skills: ['cinematic-3d-video', 'dataviz'], plugins: [{ name: 'core', path: 'builtin' }, { name: 'mine', path: '/x' }], mcp_servers: [{ name: 'db' }] },
+    { type: 'assistant', message: { content: [{ type: 'text', text: 'hi' }, { type: 'tool_use', name: 'Skill', input: { skill: 'cinematic-3d-video' } }] } },
+    { type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Read', input: { file_path: 'C:\\p\\stills\\sheet.png' } }, { type: 'tool_use', name: 'Bash', input: { command: 'node x' } }] } },
+    { type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Read', input: { file_path: 'index.html' } }] } },
+    { ...result, total_cost_usd: 2, subtype: 'error_max_budget_usd', is_error: true },
+  ].map((m) => JSON.stringify(m)).join('\n') + '\nnot json\n';
+  const s = ev.parseClaudeOutput(lines);
+  assert.equal(s.ok, false);
+  assert.equal(s.subtype, 'error_max_budget_usd');
+  assert.equal(s.costUsd, 2);
+  assert.equal(s.skillLoaded, true);
+  assert.equal(s.skillInvoked, true);
+  assert.equal(s.imageReads, 1);
+  assert.deepEqual(s.toolCalls, { Skill: 1, Read: 2, Bash: 1 });
+  assert.deepEqual(s.extraPlugins, ['mine']);
+  assert.deepEqual(s.mcpServers, ['db']);
+
+  const empty = ev.parseClaudeOutput('');
+  assert.equal(empty.hasResult, false);
+  assert.equal(empty.costUsd, null);
+});
+
+test('evals: the report shows mean, min-max and differences, and warns about small samples', async () => {
+  const ev = await evals();
+  const trial = (ref, prompt, cost, extra = {}) => ({ id: `${ref}-${prompt}-${cost}`, ref, prompt, status: 'ok', costUsd: cost, turns: 10, wallMs: 60000,
+    tokens: { input: 1, output: 1000, cacheWrite: 100, cacheRead: 5000 }, imageReads: 1, skillLoaded: true, skillInvoked: true, extraPlugins: [], mcpServers: [], permissionDenials: 0,
+    video: { width: 1920, height: 1080, duration: 8, fps: 30 }, ...extra });
+  const run = (reps) => ({
+    id: 'test', model: 'm', reps, prompts: ['p'], refs: [{ name: 'base', sha: 'aaaaaaaa' }, { name: 'new', sha: 'bbbbbbbb' }],
+    trials: [
+      ...[2, 4, 6].slice(0, reps).map((c) => trial('base', 'p', c)),
+      ...[1, 2, 3].slice(0, reps).map((c, i) => trial('new', 'p', c, i === 0 ? { status: 'no-video', video: null, error: 'no video in the project folder' } : {})),
+    ],
+  });
+  const md = ev.renderReport(run(3));
+  assert.doesNotMatch(md, /may be noise/);
+  assert.match(md, /\| Success \| 3\/3 \(100%\) \| 2\/3 \(67%\) \| -33 pp \|/);
+  assert.match(md, /\| Cost \(USD\) \| 4\.000 \[2\.000-6\.000\] \| 2\.000 \[1\.000-3\.000\] \| -50\.0% \|/);
+  assert.match(md, /\| p \| 4\.000 \| 2\.000 \| -50\.0% \|/);
+  assert.match(md, /no-video: no video in the project folder/);
+  assert.match(md, /not an invoice/);
+  const small = ev.renderReport(run(2));
+  assert.ok(small.indexOf('may be noise') < small.indexOf('## Summary'), 'the warning is at the top');
+  assert.equal(ev.summarize(run(2)).smallSample, true);
+});
+
+test('evals: a run with a stand-in claude records video, sheet and isolation, and blind scores add up', async () => {
+  const fake = path.join(tmp, 'fake-claude.mjs');
+  const log = path.join(tmp, 'fake-claude.log');
+  fs.writeFileSync(fake, `import fs from 'node:fs'; import { spawnSync } from 'node:child_process';
+    const args = process.argv.slice(2);
+    if (process.env.FAKE_SLEEP) await new Promise((r) => setTimeout(r, 60000));
+    const audio = fs.existsSync('track.wav') ? spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', 'track.wav'], { encoding: 'utf8' }).stdout.trim() : null;
+    fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify({ args, cwd: process.cwd(), audio, memoryOff: process.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY,
+      skill: fs.existsSync('.claude/skills/cinematic-3d-video/SKILL.md'), evalsCopied: fs.existsSync('.claude/skills/cinematic-3d-video/evals') }) + '\\n');
+    fs.mkdirSync('my-video', { recursive: true });
+    spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=320x180:rate=24:duration=2', '-pix_fmt', 'yuv420p', 'my-video/video.mp4']);
+    const say = (o) => console.log(JSON.stringify(o));
+    say({ type: 'system', subtype: 'init', skills: ['cinematic-3d-video'], plugins: [], mcp_servers: [] });
+    say({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Skill', input: { skill: 'cinematic-3d-video' } }] } });
+    say({ type: 'result', subtype: 'success', is_error: false, num_turns: 4, duration_ms: 1000, total_cost_usd: audio ? 0.5 : 0.25, permission_denials: [],
+      modelUsage: { m: { inputTokens: 1, outputTokens: 2, cacheReadInputTokens: 3, cacheCreationInputTokens: 4 } } });
+  `);
+  const out = path.join(tmp, 'eval-run');
+  const env = { ...process.env, FAKE_LOG: log };
+  const r = runEval(['--ref', 'HEAD', '--model', 'claude-test', '--reps', '1', '--prompts', 'title-reveal,audio-reactive', '--claude', fake, '--out', out, '--blind'], { env });
+  assert.equal(r.code, 0, r.out);
+
+  const calls = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.equal(calls.length, 2);
+  assert.notEqual(calls[0].cwd, calls[1].cwd, 'every trial gets its own project folder');
+  for (const c of calls) {
+    assert.ok(c.skill, 'skill copied into .claude/skills');
+    assert.ok(!c.evalsCopied, 'repository tooling is not copied');
+    assert.equal(c.memoryOff, '1');
+    const a = c.args.join(' ');
+    for (const part of ['--model claude-test', '--setting-sources project,local', '--strict-mcp-config', '--no-session-persistence', '--permission-mode dontAsk', '--output-format stream-json']) {
+      assert.ok(a.includes(part), `${part} in ${a}`);
+    }
+    assert.ok(!fs.existsSync(c.cwd), 'project folder removed afterwards');
+  }
+  assert.ok(Math.abs(Number(calls.find((c) => c.audio).audio) - 8) < 0.1, 'the audio prompt gets an 8 s track.wav');
+
+  const res = JSON.parse(fs.readFileSync(path.join(out, 'results.json'), 'utf8'));
+  assert.equal(res.model, 'claude-test');
+  assert.deepEqual(res.trials.map((t) => t.status), ['ok', 'ok']);
+  for (const t of res.trials) {
+    assert.deepEqual(t.video, { width: 320, height: 180, fps: 24, duration: 2 });
+    assert.deepEqual(t.videos, ['my-video/video.mp4']);
+    assert.equal(t.skillLoaded, true);
+    const sheet = fs.readFileSync(path.join(out, t.sheetFile));
+    assert.deepEqual([sheet.readUInt32BE(16), sheet.readUInt32BE(20)], [960, 360], '5 frames in a 3x2 grid');
+  }
+  assert.match(fs.readFileSync(path.join(out, 'report.md'), 'utf8'), /\| Cost \(USD\) \| 0\.375 \[0\.250-0\.500\] \|/);
+
+  const key = JSON.parse(fs.readFileSync(path.join(out, 'blind', 'key.json'), 'utf8'));
+  assert.equal(Object.keys(key).length, 2);
+  for (const name of Object.keys(key)) {
+    assert.match(name, /^v-[0-9a-f]{6}$/);
+    assert.ok(fs.existsSync(path.join(out, 'blind', `${name}.mp4`)) && fs.existsSync(path.join(out, 'blind', `${name}.sheet.png`)));
+  }
+  const scores = path.join(out, 'blind', 'scores.md');
+  let md = fs.readFileSync(scores, 'utf8');
+  assert.doesNotMatch(md, /HEAD/, 'the score sheet does not name the ref');
+  md = md.replace(/^\| (v-\w+) \| (\S+) \|  \|  \|  \|  \|$/gm, (_, n, p) => `| ${n} | ${p} | ${p === 'audio-reactive' ? 4 : 2} | 3 | ${p === 'audio-reactive' ? 'yes' : 'no'} | ok |`);
+  fs.writeFileSync(scores, md);
+  const s = runEval(['--score', out]);
+  assert.equal(s.code, 0, s.out);
+  assert.match(s.out, /\| `HEAD` \| 2 \| 3\.00 \| 3\.00 \| 50% \|/);
+
+  // A trial that runs past --timeout is stopped and counted as failed.
+  const slow = path.join(tmp, 'eval-timeout');
+  const t = runEval(['--ref', 'HEAD', '--model', 'claude-test', '--reps', '1', '--prompts', 'title-reveal', '--claude', fake, '--out', slow, '--timeout', '0.05'], { env: { ...env, FAKE_SLEEP: '1' } });
+  assert.equal(t.code, 0, t.out);
+  const tr = JSON.parse(fs.readFileSync(path.join(slow, 'results.json'), 'utf8')).trials[0];
+  assert.equal(tr.status, 'timeout');
+  assert.ok(tr.wallMs < 30000, `stopped after ${tr.wallMs} ms`);
+});
+
 test.after(() => { fs.rmSync(tmp, { recursive: true, force: true }); });

@@ -154,12 +154,18 @@ Gerçek videolar render eder ve kare sayılarını, hareket bulanıklığını, 
 eklenmesini ve analiz edilen ses şiddetini, kontak sayfasını, çevrimdışı önbelleği ve hata durumlarını kontrol eder.
 GitHub Actions bunu her push'ta çalıştırır ve başlangıç sahnesini de render edip karelerini (stills) çıktı olarak ekler.
 
+Skill'de yapılan bir değişikliğin maliyeti, süresi ve video kalitesi üzerindeki etkisini ölçmek için `evals/run.mjs`
+aynı istekleri skill'in iki sürümüyle (iki git ref'i), aynı modelle ve hafızası yalıtılmış boş proje klasörlerinde
+çalıştırır. Gerçek modeli çağırdığı için para harcar; önce `--dry-run` ile planı ve tahmini maliyeti görün. Ayrıntılar
+[evals/README.md](evals/README.md) dosyasında.
+
 ## Repo içeriği
 
 - `SKILL.md`: Claude'un izlediği talimatlar
 - `.claude-plugin/marketplace.json`: Claude Code'un bu repoyu plugin olarak kurabilmesi için
 - `scripts/render.mjs`: bağımlılıksız render aracı
 - `scripts/selftest.mjs`: uçtan uca testler
+- `evals/`: skill'in iki sürümünü aynı modelle karşılaştıran ölçüm aracı (`run.mjs`, `prompts.json`)
 - `templates/smoke-test.html`: araç zincirini doğrulayan test sahnesi
 - `templates/starter/`: Three.js başlangıç sahnesi (parlak nesne, halkalar, parçacıklar, bloom, kamera yolu, başlık);
   `vendor/three` içinde Three.js r170 var, internet gerekmez
