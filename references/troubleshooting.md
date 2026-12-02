@@ -28,7 +28,7 @@ that uses them needs internet.
 ## QA warnings (`--qa`)
 `--qa` works with `--stills` and with a video render. It prints one line per problem and writes the details to
 `<out>.qa.json` (for stills `<out folder>.qa.json`). Lines start with `QA  WARN`, `QA  OK` (checks that passed) or `QA  NOTE`
-(worth knowing, not a fault). It only warns: the exit code stays 0 unless `--qa-strict` is given. It adds well under a
+(worth knowing, not a fault). It only warns: the exit code stays 0 unless `--qa-strict` is given. It adds under a
 second to a render: the picture checks read a 320 px grey copy of the finished file, and the text check runs in the
 same call that draws each frame.
 
@@ -38,14 +38,22 @@ same call that draws each frame.
 | `blank ... the video starts/ends with ... frames` | More than 1 s of black or too dark frames at the start or end | Shorten the fade (0.5-0.8 s), or start the motion earlier |
 | `blank ... black frames at A-B s` | A black or too dark stretch longer than 0.5 s in the middle | Shorten the dip to black, or light the scene in that stretch |
 | `too dark` | The brightest pixel stays below about 15% grey: the frame reads as black on most screens | Raise `toneMappingExposure`, the key light or the environment; lift the background a little |
-| `blown-out ... up to N% of the frame is near white` | Over 20% of the frame is nearly white (from `--qa-white`, default 0.98) | Lower `toneMappingExposure` (0.7-0.9) or the bloom strength; keep bright backgrounds below pure white (#eef0f3, not #fff) |
+| `blown-out ... up to N% of the frame is near white` | Over 20% of the frame is nearly white (from `--qa-white`, default 0.98) for longer than 0.2 s; a shorter white flash is a note | Lower `toneMappingExposure` (0.7-0.9) or the bloom strength; keep bright backgrounds below pure white (#eef0f3, not #fff) |
 | `static ... nothing moves at A-B s` | More than 1 s without any change | Keep a slow drift going: camera creep, particles, a light sweep (`references/cinematography.md`) |
-| `flicker ... jump in brightness and straight back` | The whole frame or a quarter of it gets brighter or darker for one frame and returns | Something depends on real time, `Math.random()` or the previous frame; or a fast move strobes against a repeating pattern: slow it down or render with `--blur` |
+| `flicker ... jump in brightness and straight back` | The whole frame or a quarter of it gets brighter or darker for one frame, then the same picture returns (a bright object rushing past the camera does not count) | Something depends on real time, `Math.random()` or the previous frame, or a light or material toggles for one frame |
 | `text "..." is cut off at the right edge` | Visible HTML text runs past the frame | Smaller font (in `vh`), shorter text, or `white-space: normal` with a max width |
+| `window.__qaText() threw ...` | The page's own text hook failed, so that text was not checked | Fix the error; with `trackText()`, pass the scene camera |
 | `text "..." is inside the bottom 15% safe margin` | Text is closer to the edge than the safe area: 5% on every side, and for vertical video 10% at the top and 15% at the bottom, where social apps put their buttons and captions | Move it inwards (for vertical video, bottom at least `16vh`) |
 
 Text that is fainter than 30% opacity, entirely off screen, or out of place for less than 0.25 s (a title sliding in) is
-not reported. A single still, though, is always checked. `QA  NOTE  blank` lines say the first or last frames are black or
+not reported. HTML text is found on its own. Text drawn in WebGL or on a canvas is only checked when the page reports
+it: in the starter call `trackText(mesh, 'TITLE', camera)` once per text object (it checks the box around the mesh,
+which is a little larger than the letters when the mesh is turned); other pages can define `window.__qaText()` (see
+`references/contract.md`).
+
+A warning for an effect you want (a strobe, a held end card, a white flash) is turned into a note with
+`--qa-allow`: `--qa-allow flicker@2-3,static@6-8` (a check, and optionally the seconds it may happen in; without
+seconds, anywhere). Only warnings that lie wholly inside the given seconds are turned into notes, so others still show. A single still, though, is always checked. `QA  NOTE  blank` lines say the first or last frames are black or
 dark for up to 1 s, which is normal for a fade in or out. `metrics` in the JSON file shows how close the clean
 checks came to their limits.
 

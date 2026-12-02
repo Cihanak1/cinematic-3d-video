@@ -128,7 +128,8 @@ node scripts\render.mjs my-video\index.html --out reel.mp4 --size vertical
 node scripts\render.mjs my-video\index.html --stills 0,2,4,6 --sheet --out my-video\stills
 
 # Otomatik kontrol: siyah, çok karanlık ya da patlamış kareler, donan ya da titreyen bölümler, güvenli alanın
-# dışına taşan yazılar. Yalnızca uyarır (QA WARN satırları ve video.mp4.qa.json); --qa-strict ile çıkış kodu 1 olur
+# dışına taşan yazılar. Yalnızca uyarır (QA WARN satırları ve video.mp4.qa.json); --qa-strict ile çıkış kodu 1 olur,
+# --qa-allow flicker@2-3 ise sahnenin bilerek yaptığı bir efekti kabul eder
 node scripts\render.mjs my-video\index.html --out video.mp4 --qa
 
 # Sinematik hareket bulanıklığı: kare başına 8 alt kare
