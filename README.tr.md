@@ -127,6 +127,11 @@ node scripts\render.mjs my-video\index.html --out reel.mp4 --size vertical
 # Tüm kareleri tek resimde gör (kontak sayfası)
 node scripts\render.mjs my-video\index.html --stills 0,2,4,6 --sheet --out my-video\stills
 
+# Otomatik kontrol: siyah, çok karanlık ya da patlamış kareler, donan ya da titreyen bölümler, güvenli alanın
+# dışına taşan yazılar. Yalnızca uyarır (QA WARN satırları ve video.mp4.qa.json); --qa-strict ile çıkış kodu 1 olur,
+# --qa-allow flicker@2-3 ise sahnenin bilerek yaptığı bir efekti kabul eder
+node scripts\render.mjs my-video\index.html --out video.mp4 --qa
+
 # Sinematik hareket bulanıklığı: kare başına 8 alt kare
 node scripts\render.mjs my-video\index.html --out video.mp4 --blur 8 --shutter 0.5
 
@@ -147,11 +152,11 @@ edilir. Sahnenin başka sitelerden indirdiği diğer her şey (yazı tipleri, mo
 ## Test
 
 ```powershell
-node scripts\selftest.mjs     # yaklaşık 2 dakika; Node, ffmpeg ve Chrome yeterli, internet gerekmez
+node scripts\selftest.mjs     # 2-3 dakika; Node, ffmpeg ve Chrome yeterli, internet gerekmez
 ```
 
 Gerçek videolar render eder ve kare sayılarını, hareket bulanıklığını, paralel worker'ları, saydam WebM'i, sesin
-eklenmesini ve analiz edilen ses şiddetini, kontak sayfasını, çevrimdışı önbelleği ve hata durumlarını kontrol eder.
+eklenmesini ve analiz edilen ses şiddetini, kontak sayfasını, `--qa` kontrollerini, çevrimdışı önbelleği ve hata durumlarını kontrol eder.
 GitHub Actions bunu her push'ta çalıştırır ve başlangıç sahnesini de render edip karelerini (stills) çıktı olarak ekler.
 
 Skill'de yapılan bir değişikliğin maliyeti, süresi ve video kalitesi üzerindeki etkisini ölçmek için `evals/run.mjs`

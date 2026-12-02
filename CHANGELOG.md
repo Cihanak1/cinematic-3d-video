@@ -11,6 +11,16 @@ All notable changes to this project are listed here. Versions follow [Semantic V
   tokens and success (a playable video) per ref, with mean, min-max and the difference to the first ref. `--dry-run`
   prints the plan and a cost estimate, `--blind` prepares a blind review of the videos and `--score` adds it up.
   See `evals/README.md`. Release zips leave `evals/` out.
+- `--qa` checks a video render or `--stills` for black, flat or too dark frames, blown-out frames for over 0.2 s
+  (`--qa-white`, default 0.98), stretches over 1 s where nothing moves, flicker (the brightness of the frame or a
+  quarter of it jumps for one frame and the same picture comes back) and text that is cut off or inside the safe area
+  (5% on every side; 10% top and 15% bottom for vertical video). It prints `QA  WARN` / `QA  OK` / `QA  NOTE` lines
+  and writes `<out>.qa.json`; fades of up to 1 s at the start and end and shorter white flashes are notes, not
+  warnings. It only warns; `--qa-strict` exits 1 when there is a warning, and `--qa-allow flicker@2-3,static` turns
+  warnings for effects the scene means to have into notes. HTML text is found on its own; 3D text is checked when
+  registered with the starter's new `trackText(mesh, label, camera)`, and any page can report its own text boxes with
+  an optional `window.__qaText()`. It adds under a second to an 8-second 1080p render (0.3-0.9 s, depending on the
+  machine). `SKILL.md` adds `--qa` to the stills step, and `references/troubleshooting.md` explains each warning.
 
 ### Changed
 - `SKILL.md` tells Claude to derive a video's look (palette, light, camera, composition) from the brief alone, not

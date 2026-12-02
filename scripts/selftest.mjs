@@ -2,7 +2,7 @@
 /**
  * selftest.mjs - end-to-end checks for the renderer and the animation helpers.
  *
- *   node scripts/selftest.mjs            run everything (about 2 minutes, software WebGL is fine)
+ *   node scripts/selftest.mjs            run everything (2-3 minutes, software WebGL is fine)
  *
  * Uses only Node's built-in test runner, ffmpeg/ffprobe and Chrome. Needs no network and no npm packages.
  */
@@ -627,6 +627,203 @@ test('the GIF recipe in references/formats.md runs and writes a looping GIF', ()
   assert.equal(video.codec_name, 'gif');
   assert.equal(video.width, 640);
   assert.ok(Number(video.nb_read_frames) >= 7, `${video.nb_read_frames} frames`);
+});
+
+// ---------------------------------------------------------------- --qa
+// Small 2D-canvas scenes: a moving gradient and ball (canvasScene), with the fault each test needs on top.
+const canvasScene = (name, duration, seekBody, extraHtml = '') => writeScene(name, `<!doctype html><meta charset=utf-8>
+  <body style="margin:0;background:#000;overflow:hidden">${extraHtml}<canvas id=c></canvas><script>
+  const c = document.getElementById('c'); c.width = innerWidth; c.height = innerHeight; const g = c.getContext('2d');
+  const bg = (t) => { const W = c.width, H = c.height, gr = g.createLinearGradient(0, 0, W, H);
+    gr.addColorStop(0, '#123'); gr.addColorStop(1, '#468'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#fc6'; g.beginPath(); g.arc(W * (0.2 + 0.6 * ((t * 0.3) % 1)), H / 2, H * 0.15, 0, 7); g.fill(); };
+  window.__duration = ${duration}; window.seek = (t) => { ${seekBody} }; window.seek(0); window.__ready = true;</script>`);
+const qaJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+const qaChecks = (report) => report.warnings.map((w) => w.check).sort();
+
+test('--qa: the starter has no warnings as a video and as stills', () => {
+  const starter = path.join(tmp, 'starter-qa');
+  fs.cpSync(path.join(root, 'templates', 'starter'), starter, { recursive: true });
+  const f = path.join(tmp, 'starter-qa.mp4');
+  const out = ok([path.join(starter, 'index.html'), '--out', f, '--qa', ...SIZE]);
+  assert.match(out, /^QA {2}no warnings {2}\(/m);
+  assert.match(out, /^QA {2}OK {4}blank, blown-out, static, flicker, text$/m);
+  const r = qaJson(f + '.qa.json');
+  assert.equal(r.ok, true, JSON.stringify(r.warnings));
+  assert.equal(r.kind, 'video');
+  assert.ok(r.metrics.maxFlicker < r.thresholds.flicker, `flicker margin ${r.metrics.maxFlicker}`);
+  assert.equal(probe(f).video.nb_read_frames, '240', 'the video itself is unchanged');
+
+  const d = path.join(tmp, 'starter-qa-stills');
+  const s = ok([path.join(starter, 'index.html'), '--stills', '0,2,4,6,7.5', '--sheet', '--out', d, '--qa-strict', ...SIZE]);
+  assert.match(s, /^QA {2}no warnings/m);
+  assert.deepEqual(qaJson(d + '.qa.json').warnings, []);
+  assert.ok(fs.existsSync(path.join(d, 'sheet.png')));
+});
+
+test('--qa warns about black, frozen, flickering and blown-out video, and --qa-strict exits 1', () => {
+  const cases = [
+    ['qa-black', canvasScene('qa-black', 2, 'g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height);'), ['blank'], /every frame is black/],
+    // 0.4 s of black is a fade in (a note); 1 s of black in the middle is a fault.
+    ['qa-gap', canvasScene('qa-gap', 3, 'if (t < 0.4 || (t >= 1.5 && t < 2.5)) { g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height); } else bg(t);'), ['blank'], /black frames at 1\.50-2\.47 s \(1\.00 s\)/],
+    ['qa-frozen', canvasScene('qa-frozen', 4, 'bg(t < 1 ? t : t < 3 ? 1 : t - 2);'), ['static'], /nothing moves at 1\.00-3\.00 s/],
+    ['qa-flicker', canvasScene('qa-flicker', 2, 'bg(t); if (Math.round(t * 30) % 2) { g.fillStyle = "rgba(255,255,255,.25)"; g.fillRect(0, 0, c.width / 2, c.height / 2); }'), ['flicker'], /jump in brightness and straight back/],
+    ['qa-white', canvasScene('qa-white', 2, 'bg(t); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width * 0.4, c.height);'), ['blown-out'], /up to 40% of the frame is near white/],
+  ];
+  for (const [name, scene, checks, message] of cases) {
+    const f = path.join(tmp, `${name}.mp4`);
+    const r = run([scene, '--out', f, '--qa', ...SIZE]);
+    assert.equal(r.code, 0, `${name}: --qa alone never changes the exit code\n${r.out}`);
+    assert.match(r.out, new RegExp(`^QA {2}${checks.length} warning\\(s\\)`, 'm'), name);
+    const report = qaJson(f + '.qa.json');
+    assert.deepEqual(qaChecks(report), checks, `${name}: ${JSON.stringify(report.warnings)}`);
+    assert.match(report.warnings[0].message, message, name);
+    assert.ok(fs.existsSync(f), `${name}: the video is still written`);
+  }
+  assert.match(qaJson(path.join(tmp, 'qa-gap.mp4.qa.json')).notes[0].message, /starts with 0\.40 s of black frames \(a fade in\)/);
+
+  const strict = run([path.join(tmp, 'qa-black', 'index.html'), '--out', path.join(tmp, 'qa-black-strict.mp4'), '--qa-strict', ...SIZE]);
+  assert.equal(strict.code, 1, strict.out);
+  assert.match(strict.out, /--qa-strict: QA reported 1 warning\(s\)/);
+  assert.ok(fs.existsSync(path.join(tmp, 'qa-black-strict.mp4.qa.json')));
+  // --qa-white moves the blown-out limit: at 0.5, the bright gradient end and the ball count as well.
+  const f = path.join(tmp, 'qa-white-low.mp4');
+  ok([path.join(tmp, 'qa-white', 'index.html'), '--out', f, '--qa', '--qa-white', '0.3', ...SIZE]);
+  assert.ok(qaJson(f + '.qa.json').metrics.maxWhiteShare > 0.4);
+});
+
+test('--qa finds text outside the frame and the safe area, for landscape and vertical', () => {
+  const html = '<div id=over style="position:absolute;top:40%;left:80%;color:#fff;font:700 10vh sans-serif;white-space:nowrap;opacity:0">OVERFLOWING TITLE</div>'
+    + '<div style="position:absolute;bottom:10vh;left:30vw;color:#fff;font:4vh sans-serif">lower third</div>'
+    + '<div id=slide style="position:absolute;top:10vh;left:30vw;color:#fff;font:4vh sans-serif">sliding in</div>'
+    + '<div style="position:absolute;top:60vh;left:30vw;color:#fff;font:4vh sans-serif;opacity:.1">faint</div>';
+  // OVERFLOWING TITLE runs past the right edge from 1 s on; "sliding in" is off the left edge for only 0.1 s.
+  const scene = canvasScene('qa-text', 3, 'bg(t); document.getElementById("over").style.opacity = t >= 1 ? 1 : 0; document.getElementById("slide").style.left = (t >= 0.5 && t < 0.6 ? -5 : 30) + "vw";', html);
+  const f = path.join(tmp, 'qa-text.mp4');
+  const r = ok([scene, '--out', f, '--qa', ...SIZE]);
+  assert.match(r, /QA {2}WARN {2}text {6}text "OVERFLOWING TITLE" is cut off at the right edge at 1\.00-2\.97 s/);
+  const land = qaJson(f + '.qa.json');
+  assert.deepEqual(land.warnings.map((w) => w.text), ['OVERFLOWING TITLE'], 'lower third is safe in landscape; a 0.1 s slide-in and faint text are ignored');
+  assert.equal(land.safeArea, '5% on every side');
+
+  const d = path.join(tmp, 'qa-text-vertical');
+  ok([scene, '--stills', '0.5,2', '--out', d, '--qa', '--width', '180', '--height', '320']);
+  const vert = qaJson(d + '.qa.json');
+  assert.equal(vert.kind, 'stills');
+  assert.equal(vert.safeArea, 'top 10%, bottom 15%, sides 5%');
+  const byText = Object.fromEntries(vert.warnings.map((w) => [w.text, w]));
+  assert.match(byText['lower third'].message, /inside the bottom 15% safe margin at 0\.50-2\.00 s/);
+  assert.match(byText['OVERFLOWING TITLE'].message, /cut off at the right edge at 2\.00 s/);
+  assert.match(byText['sliding in'].message, /cut off at the left edge at 0\.50 s/, 'a still is reported even for a single moment');
+  assert.ok(!byText.faint);
+});
+
+test('--qa option errors, and transparent video is checked over grey', () => {
+  for (const [args, pattern] of [
+    [['--check', '--qa'], /--qa works with a video render or --stills, not with --check/],
+    [['--qa-white', '0.9', '--stills', '0'], /--qa-white needs --qa/],
+    [['--qa', '--qa-white', '2', '--stills', '0'], /--qa-white must be at most 1/],
+    [['--qa', '--qa-white', '0', '--stills', '0'], /--qa-white must be greater than 0/],
+  ]) {
+    const r = run([smoke, ...args, '--out', path.join(tmp, 'qa-err'), ...SIZE]);
+    assert.notEqual(r.code, 0, args.join(' '));
+    assert.match(r.out, pattern, args.join(' '));
+  }
+  if (hasEncoder('libvpx-vp9')) {
+    const f = path.join(tmp, 'qa-alpha.webm');
+    ok([smoke, '--out', f, '--duration', '0.5', '--alpha', '--query', 'alpha', '--qa', ...SIZE]);
+    assert.deepEqual(qaJson(f + '.qa.json').warnings, [], 'the cube over a transparent background is a picture');
+    const empty = canvasScene('qa-empty', 0.5, 'g.clearRect(0, 0, c.width, c.height);');
+    const e = path.join(tmp, 'qa-empty.webm');
+    fs.writeFileSync(empty, fs.readFileSync(empty, 'utf8').replace('background:#000', 'background:transparent'));
+    ok([empty, '--out', e, '--alpha', '--qa', ...SIZE]);
+    assert.match(qaJson(e + '.qa.json').warnings[0].message, /every frame is fully transparent/);
+  }
+});
+
+test('--qa does not call bright arches rushing past the camera flicker (fly-through)', () => {
+  // At 1.6-2.9 s the camera is fastest: a lit pillar fills a quarter of the frame for one frame and is gone. Its
+  // brightness jumps and comes back, but the picture after it is a new one, so it is motion, not flicker.
+  const f = path.join(tmp, 'qa-fly-through.mp4');
+  ok([path.join(root, 'examples', 'fly-through', 'index.html'), '--root', root, '--out', f, '--start', '1.6', '--end', '2.9', '--qa', ...SIZE]);
+  const r = qaJson(f + '.qa.json');
+  assert.deepEqual(r.warnings, []);
+  assert.ok(r.metrics.maxFlicker < r.thresholds.flicker / 2, `flicker margin ${r.metrics.maxFlicker}`);
+});
+
+test('--qa-allow turns intended effects into notes, and a short white flash is a note', () => {
+  // Strobe from 1 to 2 s, a 3-frame white flash at 2.5 s, and a hold from 3 to 4.5 s.
+  const scene = canvasScene('qa-intended', 4.5, `bg(t < 3 ? t : 3);
+    if (t >= 1 && t < 2 && Math.round(t * 30) % 2) { g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(0, 0, c.width / 2, c.height / 2); }
+    if (t >= 2.5 && t < 2.6) { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }`);
+  const f = path.join(tmp, 'qa-intended.mp4');
+  ok([scene, '--out', f, '--qa', ...SIZE]);
+  const plain = qaJson(f + '.qa.json');
+  assert.deepEqual(qaChecks(plain), ['flicker', 'static'], JSON.stringify(plain.warnings));
+  assert.ok(plain.notes.some((n) => n.check === 'blown-out' && /a 0\.10 s white flash at 2\.50-2\.57 s/.test(n.message)), JSON.stringify(plain.notes));
+
+  const g = path.join(tmp, 'qa-intended-allowed.mp4');
+  const out = ok([scene, '--out', g, '--qa-strict', '--qa-allow', 'flicker@1-2,static@3-4.5', ...SIZE]);
+  assert.match(out, /^QA {2}no warnings/m);
+  const allowed = qaJson(g + '.qa.json');
+  assert.equal(allowed.ok, true);
+  assert.deepEqual(allowed.allow, [{ check: 'flicker', start: 1, end: 2 }, { check: 'static', start: 3, end: 4.5 }]);
+  assert.deepEqual(allowed.notes.filter((n) => n.allowed).map((n) => n.check).sort(), ['flicker', 'static']);
+  assert.match(out, /QA {2}NOTE {2}flicker .*\(allowed by --qa-allow\)/);
+
+  // A range that does not cover the warning leaves it a warning.
+  const h = path.join(tmp, 'qa-intended-narrow.mp4');
+  const narrow = run([scene, '--out', h, '--qa-strict', '--qa-allow', 'static@3-3.5,flicker', ...SIZE]);
+  assert.equal(narrow.code, 1, narrow.out);
+  assert.deepEqual(qaChecks(qaJson(h + '.qa.json')), ['static']);
+
+  for (const [value, pattern] of [
+    ['wobble', /--qa-allow: unknown check "wobble" \(one of: blank, blown-out, static, flicker, text\)/],
+    ['static@6', /--qa-allow: cannot read "static@6"/],
+    ['static@8-6', /--qa-allow: in "static@8-6" the end must be after the start/],
+  ]) {
+    const r = run([scene, '--out', path.join(tmp, 'qa-err.mp4'), '--qa', '--qa-allow', value, ...SIZE]);
+    assert.notEqual(r.code, 0, value);
+    assert.match(r.out, pattern, value);
+  }
+  const r = run([scene, '--out', path.join(tmp, 'qa-err.mp4'), '--qa-allow', 'static', ...SIZE]);
+  assert.match(r.out, /--qa-allow needs --qa/);
+});
+
+test('--qa checks 3D text registered with trackText() and text from window.__qaText()', () => {
+  const d = path.join(tmp, 'qa-3d-text');
+  fs.cpSync(path.join(root, 'templates', 'starter'), d, { recursive: true });
+  // Two text planes: "SAFE 3D" in the middle, "EDGE 3D" sliding past the right edge from 1 s.
+  fs.writeFileSync(path.join(d, 'index.html'), fs.readFileSync(path.join(d, 'index.html'), 'utf8')
+    .replace(/<script type="module">[\s\S]*<\/script>/, `<script type="module">
+import { THREE, createStage, installTimeline, trackText } from './lib/stage.js';
+const stage = createStage({ bloom: null });
+const { scene, camera } = stage;
+camera.position.set(0, 0, 10); camera.lookAt(0, 0, 0);
+scene.add(new THREE.AmbientLight(0xffffff, 1));
+const plane = (w) => new THREE.Mesh(new THREE.PlaneGeometry(w, 0.8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+const safe = plane(2), edge = plane(3);
+scene.add(safe, edge);
+trackText(safe, 'SAFE 3D', camera);
+trackText(edge, 'EDGE 3D', camera);
+installTimeline({ duration: 2, update: (t) => { safe.rotation.y = t * 1.5; edge.position.set(t < 1 ? 0 : 6, -2, 0); }, render: stage.render });
+</script>`).replace(/<div id="title".*<\/div>/, ''));
+  const f = path.join(tmp, 'qa-3d-text.mp4');
+  ok([path.join(d, 'index.html'), '--out', f, '--qa', ...SIZE]);
+  const r = qaJson(f + '.qa.json');
+  assert.deepEqual(r.warnings.map((w) => w.text), ['EDGE 3D'], JSON.stringify(r.warnings));
+  assert.match(r.warnings[0].message, /"EDGE 3D" is cut off at the right edge at 1\.00-1\.97 s/);
+
+  // A page without the starter can report its own canvas text; a hook that throws is reported, not fatal.
+  const canvasText = canvasScene('qa-canvas-text', 1, 'bg(t); g.fillStyle = "#fff"; g.font = "30px sans-serif"; g.fillText("CANVAS", c.width - 40, 100);',
+    '<script>window.__qaText = () => { if (window.boom) throw new Error("no boxes"); return [{ text: "CANVAS", x0: innerWidth - 40, y0: 75, x1: innerWidth + 70, y1: 105 }]; };</script>');
+  const c1 = path.join(tmp, 'qa-canvas-text.mp4');
+  ok([canvasText, '--out', c1, '--qa', ...SIZE]);
+  assert.match(qaJson(c1 + '.qa.json').warnings[0].message, /"CANVAS" is cut off at the right edge/);
+  fs.writeFileSync(canvasText, fs.readFileSync(canvasText, 'utf8').replace('<script>window.__qaText', '<script>window.boom = true; window.__qaText'));
+  const c2 = path.join(tmp, 'qa-canvas-text-error.mp4');
+  ok([canvasText, '--out', c2, '--qa', ...SIZE]);
+  assert.match(qaJson(c2 + '.qa.json').warnings[0].message, /window\.__qaText\(\) threw "no boxes" at 0\.00-0\.97 s, so its text was not checked/);
 });
 
 // ---------------------------------------------------------------- evals/run.mjs (no model is called)

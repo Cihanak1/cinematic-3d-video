@@ -7,7 +7,7 @@ dependencies to install.
 
 ```bash
 node scripts/render.mjs --doctor   # checks Node, ffmpeg, ffprobe, encoders, drawtext and Chrome/Edge; exits non-zero if a required one is missing
-node scripts/selftest.mjs          # end-to-end tests, about 2 minutes, no network needed
+node scripts/selftest.mjs          # end-to-end tests, 2-3 minutes, no network needed
 ```
 
 Run both before opening a pull request; CI runs the same commands.
