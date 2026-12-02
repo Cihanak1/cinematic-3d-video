@@ -45,6 +45,8 @@
  *                                writes <out>.qa.json (warnings only: the exit code does not change)
  *   --qa-strict                  like --qa, but exit 1 when there is a warning
  *   --qa-white 0.98              --qa: brightness (0..1) from which a pixel counts as blown out
+ *   --qa-allow static@6-8,flicker  --qa: effects the scene means to have; warnings of these checks (blank, blown-out,
+ *                                static, flicker, text), within the seconds given, become notes
  *   --no-cache                   do not cache remote files (CDN) on disk; default caches them so renders work offline
  *   --cache-dir dir              cache location (default ~/.cache/cinematic-3d-video)
  *
@@ -66,7 +68,7 @@ const KNOWN_FLAGS = new Set([
   'doctor', 'help', 'version', 'root', 'serve', 'port', 'size', 'width', 'height', 'fps', 'scale',
   'stills', 'sheet', 'check', 'alpha', 'out', 'png', 'blur', 'shutter', 'workers',
   'timeout', 'crf', 'preset', 'start', 'end', 'duration', 'gl', 'audio', 'query',
-  'no-cache', 'cache-dir', 'verbose', 'allow-errors', 'qa', 'qa-strict', 'qa-white',
+  'no-cache', 'cache-dir', 'verbose', 'allow-errors', 'qa', 'qa-strict', 'qa-white', 'qa-allow',
 ]);
 // Switches that never take a value: `--check scene.html` must not read the scene path as the value of --check.
 const BOOLEAN_FLAGS = new Set(['doctor', 'help', 'version', 'serve', 'sheet', 'check', 'alpha', 'png', 'verbose', 'no-cache', 'allow-errors', 'qa', 'qa-strict']);
@@ -555,8 +557,10 @@ const QA = {
   darkMax: 40,        // a frame whose brightest pixel stays below this is too dark
   whiteShare: 0.2,    // share of near-white pixels above which a frame is blown out
   staticDiff: 0.1,    // mean change per pixel (0..255) below which two frames count as the same picture
+  flashSec: 0.2,      // blown-out stretches up to this long are a flash (a note), not a fault
   staticSec: 1,       // frozen stretches longer than this are reported
   flicker: 12,        // brightness jump (0..255) of the whole frame or a quarter of it that comes straight back
+  flickerReturn: 0.5, // ... counted only where frames i-1 and i+1 differ less than this times the change into frame i
   fadeSec: 1,         // black or dark frames at the very start or end up to this long are a fade, not a fault
   gapSec: 0.5,        // ... and in the middle up to this long are a dip-to-black transition
   textSec: 0.25,      // text problems shorter than this (a title sliding in) are not reported
@@ -587,6 +591,14 @@ const TEXT_PROBE = `(() => {
     }
     if (x1 > x0) out.push({ text: text.slice(0, 40), x0, y0, x1, y1 });
   }
+  // Text the page draws itself (3D or canvas text) can be reported by window.__qaText() in CSS pixels.
+  if (typeof window.__qaText === 'function') {
+    try {
+      for (const b of window.__qaText() || []) {
+        if (b && [b.x0, b.y0, b.x1, b.y1].every(Number.isFinite) && b.x1 > b.x0) out.push({ text: String(b.text ?? '').slice(0, 40), x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 });
+      }
+    } catch (e) { out.push({ error: String(e && e.message || e) }); }
+  }
   return out;
 })()`;
 
@@ -598,8 +610,20 @@ const qaAnalysisSize = (w, h) => {
 // Grey value per pixel from ya8 (grey + alpha), composited over mid grey, and the numbers the checks need:
 // brightness range, share of near-white pixels, and the mean brightness of each quarter of the frame (for flicker).
 const QA_GRID = 2;
+// Quarter of each pixel (0..3), computed once per frame size.
+const qaCellMaps = new Map();
+function qaCellMap(n, w) {
+  const key = `${n}x${w}`;
+  if (!qaCellMaps.has(key)) {
+    const h = n / w, map = new Uint8Array(n);
+    for (let i = 0; i < n; i++) map[i] = Math.floor(((i / w) | 0) * QA_GRID / h) * QA_GRID + Math.floor((i % w) * QA_GRID / w);
+    qaCellMaps.set(key, map);
+  }
+  return qaCellMaps.get(key);
+}
 function qaFrame(buf, white, w) {
-  const n = buf.length / 2, h = n / w, g = new Uint8Array(n), cells = new Float64Array(QA_GRID * QA_GRID), counts = new Float64Array(QA_GRID * QA_GRID);
+  const n = buf.length / 2, g = new Uint8Array(n), cellOf = qaCellMap(n, w);
+  const cells = new Float64Array(QA_GRID * QA_GRID), counts = new Float64Array(QA_GRID * QA_GRID);
   let sum = 0, min = 255, max = 0, bright = 0;
   for (let i = 0; i < n; i++) {
     const y = buf[2 * i], a = buf[2 * i + 1];
@@ -608,23 +632,40 @@ function qaFrame(buf, white, w) {
     if (v < min) min = v;
     if (v > max) max = v;
     if (v >= white) bright++;
-    const c = Math.floor(((i / w) | 0) * QA_GRID / h) * QA_GRID + Math.floor((i % w) * QA_GRID / w);
-    cells[c] += v; counts[c]++;
+    cells[cellOf[i]] += v; counts[cellOf[i]]++;
   }
   return { g, mean: sum / n, min, max, white: bright / n, cells: [...cells].map((s, k) => s / counts[k]) };
 }
-// How far frame i's brightness jumps away from its neighbours and comes straight back, in 0..255, for the whole
-// frame and for each quarter (the largest counts). Steady motion, fades and hard cuts score about 0.
+// How far frame i's brightness jumps away from its neighbours and comes straight back, in 0..255, for each quarter
+// and the whole frame (the largest counts). It only counts where the picture itself comes back: frames i-1 and i+1
+// differ by less than flickerReturn times the change into and out of frame i. A bright object rushing past the
+// camera changes the brightness for a frame too, but the picture after it is a new one. Steady motion, fades and
+// hard cuts score about 0.
 function qaFlickerScore(prev, cur, next) {
   const spike = (a, b, c) => {
     const up = b - a, down = c - b;
     return up * down < 0 ? Math.min(Math.abs(up), Math.abs(down)) - Math.abs(c - a) : 0;
   };
-  let s = spike(prev.mean, cur.mean, next.mean);
-  for (let k = 0; k < cur.cells.length; k++) s = Math.max(s, spike(prev.cells[k], cur.cells[k], next.cells[k]));
+  const level = (f) => [...f.cells, f.mean];
+  const [a, b, c] = [level(prev), level(cur), level(next)];
+  let s = 0;
+  for (let k = 0; k < a.length; k++) {
+    const comesBack = next.dc2[k] < QA.flickerReturn * Math.min(cur.dc1[k], next.dc1[k]);
+    if (comesBack) s = Math.max(s, spike(a[k], b[k], c[k]));
+  }
   return s;
 }
-const meanAbsDiff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
+// Mean absolute difference per quarter, then for the whole frame (same order as [...cells, mean]).
+function qaCellDiffs(a, b, w) {
+  const n = a.length, cellOf = qaCellMap(n, w), sums = new Float64Array(QA_GRID * QA_GRID + 1), counts = new Float64Array(QA_GRID * QA_GRID + 1);
+  for (let i = 0; i < n; i++) {
+    const c = cellOf[i];
+    sums[c] += Math.abs(a[i] - b[i]); counts[c]++;
+  }
+  const last = QA_GRID * QA_GRID;
+  for (let k = 0; k < last; k++) { sums[last] += sums[k]; counts[last] += counts[k]; }
+  return [...sums].map((x, k) => x / counts[k]);
+}
 
 /** Per-frame statistics of a video file, streamed through ffmpeg so memory stays small. */
 function qaVideoFrames(file, { width, height, white, vp9Alpha }) {
@@ -635,13 +676,16 @@ function qaVideoFrames(file, { width, height, white, vp9Alpha }) {
   return new Promise((resolve, reject) => {
     const ff = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'pipe'] });
     const frames = [];
-    let pending = Buffer.alloc(0), prev = null, err = '';
+    let pending = Buffer.alloc(0), prev = null, prev2 = null, err = '';
     ff.stdout.on('data', (chunk) => {
       pending = pending.length ? Buffer.concat([pending, chunk]) : chunk;
       while (pending.length >= frameBytes) {
         const f = qaFrame(pending.subarray(0, frameBytes), white, w);
         pending = pending.subarray(frameBytes);
-        f.d1 = prev ? meanAbsDiff(f.g, prev) : null; // change from the previous frame
+        f.dc1 = prev ? qaCellDiffs(f.g, prev, w) : null;   // change from the previous frame, per quarter and whole
+        f.dc2 = prev2 ? qaCellDiffs(f.g, prev2, w) : null; // ... and from the one before (for flicker)
+        f.d1 = f.dc1 ? f.dc1.at(-1) : null;
+        prev2 = prev;
         prev = f.g;
         delete f.g;
         frames.push(f);
@@ -713,6 +757,10 @@ function qaPicture(frames, times, { stills, duration, fps, alpha }) {
   }
   for (const [a, b] of runsOf(n, (i) => frames[i].white > QA.whiteShare)) {
     const worst = Math.max(...frames.slice(a, b + 1).map((f) => f.white));
+    if (len(a, b) <= QA.flashSec + 1e-9) {
+      notes.push({ check: 'blown-out', start: times[a], end: times[b], message: `a ${len(a, b).toFixed(2)} s white flash ${fmtRange(times[a], times[b])} (up to ${Math.round(worst * 100)}% of the frame)` });
+      continue;
+    }
     warnings.push({ check: 'blown-out', start: times[a], end: times[b], message: `up to ${Math.round(worst * 100)}% of the frame is near white ${fmtRange(times[a], times[b])}` });
   }
   // Frozen: frame i shows the same picture as frame i-1. A run of k such frames is k+1 identical frames.
@@ -746,8 +794,10 @@ function qaText(samples, { width, height, stills, fps }) {
   const portrait = height > width;
   const margin = { left: 0.05, right: 0.05, top: portrait ? 0.1 : 0.05, bottom: portrait ? 0.15 : 0.05 };
   const groups = new Map();
+  const errors = new Map(); // window.__qaText() failures: message -> times
   for (const { t, rects } of samples) {
     for (const r of rects || []) {
+      if (r.error !== undefined) { errors.set(r.error, [...(errors.get(r.error) || []), t]); continue; }
       if (r.x1 <= 0 || r.y1 <= 0 || r.x0 >= width || r.y0 >= height) continue; // entirely off screen: not seen
       const outside = [r.x0 < -0.5 && 'left', r.x1 > width + 0.5 && 'right', r.y0 < -0.5 && 'top', r.y1 > height + 0.5 && 'bottom'].filter(Boolean);
       const unsafe = [r.x0 < margin.left * width && 'left', r.x1 > width * (1 - margin.right) && 'right',
@@ -771,15 +821,40 @@ function qaText(samples, { width, height, stills, fps }) {
         ? `text "${g.text}" is cut off at the ${where} edge ${fmtRange(start, end)}`
         : `text "${g.text}" is inside the ${where} safe margin ${fmtRange(start, end)}` });
   }
+  for (const [msg, times] of errors) {
+    warnings.push({ check: 'text', start: Math.min(...times), end: Math.max(...times), message: `window.__qaText() threw "${msg}" ${fmtRange(Math.min(...times), Math.max(...times))}, so its text was not checked` });
+  }
   return warnings.sort((a, b) => a.start - b.start);
 }
 
-function qaReport({ file, out, kind, width, height, fps, duration, picture, textWarnings, white, ms }) {
-  const warnings = [...picture.warnings, ...textWarnings].sort((a, b) => a.start - b.start);
+// --qa-allow "static@6-8,flicker" -> [{ check, start, end }] (no range: the whole video).
+const QA_CHECKS = ['blank', 'blown-out', 'static', 'flicker', 'text'];
+function parseQaAllow(value) {
+  if (value === undefined) return [];
+  if (value === true || !String(value).trim()) die('--qa-allow needs a list, e.g. --qa-allow static@6-8,flicker');
+  return String(value).split(',').map((s) => s.trim()).filter(Boolean).map((item) => {
+    const m = /^([a-z-]+)(?:@(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?))?$/.exec(item);
+    if (!m) die(`--qa-allow: cannot read "${item}" (use check or check@start-end in seconds, e.g. static@6-8)`);
+    if (!QA_CHECKS.includes(m[1])) die(`--qa-allow: unknown check "${m[1]}" (one of: ${QA_CHECKS.join(', ')})`);
+    if (m[2] === undefined) return { check: m[1] };
+    const start = Number(m[2]), end = Number(m[3]);
+    if (end <= start) die(`--qa-allow: in "${item}" the end must be after the start`);
+    return { check: m[1], start, end };
+  });
+}
+
+function qaReport({ file, out, kind, width, height, fps, duration, picture, textWarnings, white, ms, allow = [] }) {
+  const all = [...picture.warnings, ...textWarnings].sort((a, b) => a.start - b.start);
+  // Warnings the user said are intended (--qa-allow) become notes, when they lie wholly inside the allowed range.
+  const tol = fps ? 1 / fps : 0.005;
+  const allowed = (w) => allow.some((a) => a.check === w.check && (a.start === undefined || (w.start >= a.start - tol && w.end <= a.end + tol)));
+  const warnings = all.filter((w) => !allowed(w));
+  const notes = [...picture.notes, ...all.filter(allowed).map((w) => ({ ...w, allowed: true, message: `${w.message} (allowed by --qa-allow)` }))]
+    .sort((a, b) => a.start - b.start);
   const report = {
     file: path.resolve(out), kind, width, height, ...(kind === 'video' ? { fps } : {}), ...(Number.isFinite(duration) ? { duration } : {}),
-    ok: warnings.length === 0, warnings, notes: picture.notes, ...(picture.metrics ? { metrics: picture.metrics } : {}),
-    checks: picture.checks, safeArea: height > width ? 'top 10%, bottom 15%, sides 5%' : '5% on every side',
+    ok: warnings.length === 0, warnings, notes, ...(picture.metrics ? { metrics: picture.metrics } : {}),
+    ...(allow.length ? { allow } : {}), checks: picture.checks, safeArea: height > width ? 'top 10%, bottom 15%, sides 5%' : '5% on every side',
     thresholds: { ...QA, white: +(white / 255).toFixed(3) }, ms,
   };
   fs.writeFileSync(file, JSON.stringify(report, null, 2) + '\n');
@@ -787,7 +862,7 @@ function qaReport({ file, out, kind, width, height, fps, duration, picture, text
   for (const w of warnings) lines.push(`QA  WARN  ${w.check.padEnd(9)} ${w.message}`);
   const clean = picture.checks.filter((c) => !warnings.some((w) => w.check === c));
   if (clean.length) lines.push(`QA  OK    ${clean.join(', ')}`);
-  for (const nt of picture.notes) lines.push(`QA  NOTE  ${nt.check.padEnd(9)} ${nt.message}`);
+  for (const nt of notes) lines.push(`QA  NOTE  ${nt.check.padEnd(9)} ${nt.message}`);
   console.log(lines.join('\n'));
   return report;
 }
@@ -873,6 +948,8 @@ async function main() {
   const qa = !!o.qa || qaStrict;
   if (o['qa-white'] !== undefined && !qa) die('--qa-white needs --qa');
   const qaWhite = Math.round(255 * parseNumberOpt(o['qa-white'], 0.98, '--qa-white', { min: 0, exclusiveMin: true, max: 1 }));
+  if (o['qa-allow'] !== undefined && !qa) die('--qa-allow needs --qa');
+  const qaAllow = parseQaAllow(o['qa-allow']);
   if (qa && check) die('--qa works with a video render or --stills, not with --check');
   const qaFile = qa ? `${path.resolve(out)}.qa.json` : null;
   const textSamples = [];
@@ -1036,7 +1113,7 @@ async function main() {
         const frames = files.map((f) => qaStill(f, { width, height, white: qaWhite }));
         const picture = qaPicture(frames, stills, { stills: true, duration: sceneDuration, alpha });
         const textWarnings = qaText(textSamples, { width, height, stills: true });
-        qaResult = qaReport({ file: qaFile, out, kind: 'stills', width, height, duration: sceneDuration, picture, textWarnings, white: qaWhite, ms: Date.now() - qaStart });
+        qaResult = qaReport({ file: qaFile, out, kind: 'stills', width, height, duration: sceneDuration, picture, textWarnings, white: qaWhite, ms: Date.now() - qaStart, allow: qaAllow });
       }
       failOnPageErrors([probe]);
       if (qaStrict && !qaResult.ok) die(`--qa-strict: QA reported ${qaResult.warnings.length} warning(s)`);
@@ -1163,7 +1240,7 @@ async function main() {
       const times = frames.map((_, i) => t0 + i / fps);
       const picture = qaPicture(frames, times, { stills: false, fps, alpha });
       const textWarnings = qaText(textSamples, { width, height, stills: false, fps });
-      qaResult = qaReport({ file: qaFile, out, kind: 'video', width, height, fps, duration: t1 - t0, picture, textWarnings, white: qaWhite, ms: Date.now() - qaStart });
+      qaResult = qaReport({ file: qaFile, out, kind: 'video', width, height, fps, duration: t1 - t0, picture, textWarnings, white: qaWhite, ms: Date.now() - qaStart, allow: qaAllow });
     }
     failOnPageErrors(pool);
     if (qaStrict && !qaResult.ok) die(`--qa-strict: QA reported ${qaResult.warnings.length} warning(s)`);
