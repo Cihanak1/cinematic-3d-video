@@ -741,6 +741,91 @@ test('--qa option errors, and transparent video is checked over grey', () => {
   }
 });
 
+test('--qa does not call bright arches rushing past the camera flicker (fly-through)', () => {
+  // At 1.6-2.9 s the camera is fastest: a lit pillar fills a quarter of the frame for one frame and is gone. Its
+  // brightness jumps and comes back, but the picture after it is a new one, so it is motion, not flicker.
+  const f = path.join(tmp, 'qa-fly-through.mp4');
+  ok([path.join(root, 'examples', 'fly-through', 'index.html'), '--root', root, '--out', f, '--start', '1.6', '--end', '2.9', '--qa', ...SIZE]);
+  const r = qaJson(f + '.qa.json');
+  assert.deepEqual(r.warnings, []);
+  assert.ok(r.metrics.maxFlicker < r.thresholds.flicker / 2, `flicker margin ${r.metrics.maxFlicker}`);
+});
+
+test('--qa-allow turns intended effects into notes, and a short white flash is a note', () => {
+  // Strobe from 1 to 2 s, a 3-frame white flash at 2.5 s, and a hold from 3 to 4.5 s.
+  const scene = canvasScene('qa-intended', 4.5, `bg(t < 3 ? t : 3);
+    if (t >= 1 && t < 2 && Math.round(t * 30) % 2) { g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(0, 0, c.width / 2, c.height / 2); }
+    if (t >= 2.5 && t < 2.6) { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }`);
+  const f = path.join(tmp, 'qa-intended.mp4');
+  ok([scene, '--out', f, '--qa', ...SIZE]);
+  const plain = qaJson(f + '.qa.json');
+  assert.deepEqual(qaChecks(plain), ['flicker', 'static'], JSON.stringify(plain.warnings));
+  assert.ok(plain.notes.some((n) => n.check === 'blown-out' && /a 0\.10 s white flash at 2\.50-2\.57 s/.test(n.message)), JSON.stringify(plain.notes));
+
+  const g = path.join(tmp, 'qa-intended-allowed.mp4');
+  const out = ok([scene, '--out', g, '--qa-strict', '--qa-allow', 'flicker@1-2,static@3-4.5', ...SIZE]);
+  assert.match(out, /^QA {2}no warnings/m);
+  const allowed = qaJson(g + '.qa.json');
+  assert.equal(allowed.ok, true);
+  assert.deepEqual(allowed.allow, [{ check: 'flicker', start: 1, end: 2 }, { check: 'static', start: 3, end: 4.5 }]);
+  assert.deepEqual(allowed.notes.filter((n) => n.allowed).map((n) => n.check).sort(), ['flicker', 'static']);
+  assert.match(out, /QA {2}NOTE {2}flicker .*\(allowed by --qa-allow\)/);
+
+  // A range that does not cover the warning leaves it a warning.
+  const h = path.join(tmp, 'qa-intended-narrow.mp4');
+  const narrow = run([scene, '--out', h, '--qa-strict', '--qa-allow', 'static@3-3.5,flicker', ...SIZE]);
+  assert.equal(narrow.code, 1, narrow.out);
+  assert.deepEqual(qaChecks(qaJson(h + '.qa.json')), ['static']);
+
+  for (const [value, pattern] of [
+    ['wobble', /--qa-allow: unknown check "wobble" \(one of: blank, blown-out, static, flicker, text\)/],
+    ['static@6', /--qa-allow: cannot read "static@6"/],
+    ['static@8-6', /--qa-allow: in "static@8-6" the end must be after the start/],
+  ]) {
+    const r = run([scene, '--out', path.join(tmp, 'qa-err.mp4'), '--qa', '--qa-allow', value, ...SIZE]);
+    assert.notEqual(r.code, 0, value);
+    assert.match(r.out, pattern, value);
+  }
+  const r = run([scene, '--out', path.join(tmp, 'qa-err.mp4'), '--qa-allow', 'static', ...SIZE]);
+  assert.match(r.out, /--qa-allow needs --qa/);
+});
+
+test('--qa checks 3D text registered with trackText() and text from window.__qaText()', () => {
+  const d = path.join(tmp, 'qa-3d-text');
+  fs.cpSync(path.join(root, 'templates', 'starter'), d, { recursive: true });
+  // Two text planes: "SAFE 3D" in the middle, "EDGE 3D" sliding past the right edge from 1 s.
+  fs.writeFileSync(path.join(d, 'index.html'), fs.readFileSync(path.join(d, 'index.html'), 'utf8')
+    .replace(/<script type="module">[\s\S]*<\/script>/, `<script type="module">
+import { THREE, createStage, installTimeline, trackText } from './lib/stage.js';
+const stage = createStage({ bloom: null });
+const { scene, camera } = stage;
+camera.position.set(0, 0, 10); camera.lookAt(0, 0, 0);
+scene.add(new THREE.AmbientLight(0xffffff, 1));
+const plane = (w) => new THREE.Mesh(new THREE.PlaneGeometry(w, 0.8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+const safe = plane(2), edge = plane(3);
+scene.add(safe, edge);
+trackText(safe, 'SAFE 3D', camera);
+trackText(edge, 'EDGE 3D', camera);
+installTimeline({ duration: 2, update: (t) => { safe.rotation.y = t * 1.5; edge.position.set(t < 1 ? 0 : 6, -2, 0); }, render: stage.render });
+</script>`).replace(/<div id="title".*<\/div>/, ''));
+  const f = path.join(tmp, 'qa-3d-text.mp4');
+  ok([path.join(d, 'index.html'), '--out', f, '--qa', ...SIZE]);
+  const r = qaJson(f + '.qa.json');
+  assert.deepEqual(r.warnings.map((w) => w.text), ['EDGE 3D'], JSON.stringify(r.warnings));
+  assert.match(r.warnings[0].message, /"EDGE 3D" is cut off at the right edge at 1\.00-1\.97 s/);
+
+  // A page without the starter can report its own canvas text; a hook that throws is reported, not fatal.
+  const canvasText = canvasScene('qa-canvas-text', 1, 'bg(t); g.fillStyle = "#fff"; g.font = "30px sans-serif"; g.fillText("CANVAS", c.width - 40, 100);',
+    '<script>window.__qaText = () => { if (window.boom) throw new Error("no boxes"); return [{ text: "CANVAS", x0: innerWidth - 40, y0: 75, x1: innerWidth + 70, y1: 105 }]; };</script>');
+  const c1 = path.join(tmp, 'qa-canvas-text.mp4');
+  ok([canvasText, '--out', c1, '--qa', ...SIZE]);
+  assert.match(qaJson(c1 + '.qa.json').warnings[0].message, /"CANVAS" is cut off at the right edge/);
+  fs.writeFileSync(canvasText, fs.readFileSync(canvasText, 'utf8').replace('<script>window.__qaText', '<script>window.boom = true; window.__qaText'));
+  const c2 = path.join(tmp, 'qa-canvas-text-error.mp4');
+  ok([canvasText, '--out', c2, '--qa', ...SIZE]);
+  assert.match(qaJson(c2 + '.qa.json').warnings[0].message, /window\.__qaText\(\) threw "no boxes" at 0\.00-0\.97 s, so its text was not checked/);
+});
+
 // ---------------------------------------------------------------- evals/run.mjs (no model is called)
 const evalScript = path.join(root, 'evals', 'run.mjs');
 const evals = () => import(pathToFileURL(evalScript));
