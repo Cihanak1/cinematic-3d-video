@@ -40,7 +40,8 @@ node <skill-dir>/scripts/render.mjs <skill-dir>/templates/smoke-test.html --out 
    one hero object, one camera move, one title. Vertical (TikTok/Reels/Shorts) is 1080x1920. Asking more than one
    short question before starting is rarely worth it; a first render is the best question. Derive the look (palette,
    light, camera, composition) from this brief alone, not from other videos you remember making. Being different from
-   them is not a goal: the same brief should get a result of the same quality.
+   them is not a goal: the same brief should get a result of the same quality. `references/looks.md` has six tested
+   looks with exact values; start from the one the brief points to.
 2. **Start from the starter.** Copy `templates/starter/` into the working directory (`cp -r`) and edit `index.html`.
    It already has the renderer, tone mapping, studio reflections, bloom, shadows, seeded particles, a camera path,
    an HTML title overlay and the timeline hook. Replace the hero object, palette, camera path and text; keep the plumbing.
@@ -63,8 +64,8 @@ node <skill-dir>/scripts/render.mjs <skill-dir>/templates/smoke-test.html --out 
    node <skill-dir>/scripts/render.mjs my-video/index.html --out my-video/video.mp4 --width 1920 --height 1080 --fps 30 --scale 2
    ```
    `--scale 2` renders at 2x and downsamples, which removes shimmering edges (worth it for the final render only).
-   Final-render extras: `--blur 8` for motion blur on fast moves (multiplies render time by 8), `--workers 4` to split the
-   frames over parallel Chrome instances (use about as many as CPU cores, mainly helps without a GPU).
+   Final-render extras: `--blur 8` for motion blur on fast moves (multiplies render time by 8), `--workers auto` to split
+   the frames over parallel Chrome instances (it picks 1-4 from the CPU count, the length and free memory).
    Long renders belong in the background with progress polled, so the user is never left staring at a silent terminal.
 5. **Verify the file, not the log.** `ffprobe` for duration, size and fps; pull two or three frames out of the MP4
    (`ffmpeg -ss 3 -i video.mp4 -frames:v 1 check.png`) and look at them. Then hand over the MP4 plus the scene
@@ -104,6 +105,7 @@ subsurface skin, fluid/cloth/smoke simulation, fully photoreal product shots. Mu
 | File | Read it when |
 |---|---|
 | `references/contract.md` | writing a scene from scratch, loading models/textures, or debugging "never set `__ready`" |
+| `references/looks.md` | choosing palette, light, materials and title style: six tested looks with exact values |
 | `references/cinematography.md` | making the result look good: camera, light, materials, easing, pacing, colour, text, particles |
 | `references/formats.md` | several scenes in one video, audio or music-reactive scenes, transparent video, GIF/WebM copies |
 | `references/troubleshooting.md` | black frames, slow renders, CDN/offline setup, Windows/macOS/Linux quirks, odd sizes |

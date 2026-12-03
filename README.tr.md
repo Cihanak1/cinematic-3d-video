@@ -135,7 +135,8 @@ node scripts\render.mjs my-video\index.html --out video.mp4 --qa
 # Sinematik hareket bulanıklığı: kare başına 8 alt kare
 node scripts\render.mjs my-video\index.html --out video.mp4 --blur 8 --shutter 0.5
 
-# Tüm çekirdekleri kullan: 4 Chrome aynı anda farklı bölümleri render eder
+# Tüm çekirdekleri kullan: 4 Chrome aynı anda farklı bölümleri render eder;
+# --workers auto çekirdek sayısına, video uzunluğuna ve boş belleğe göre 1-4 arası seçer (testlerimizde en hızlısı 4)
 node scripts\render.mjs my-video\index.html --out video.mp4 --workers 4
 
 # Saydam arka plan (WebM VP9 ya da ProRes 4444 için .mov)
@@ -175,7 +176,7 @@ aynı istekleri skill'in iki sürümüyle (iki git ref'i), aynı modelle ve haf�
 - `templates/starter/`: Three.js başlangıç sahnesi (parlak nesne, halkalar, parçacıklar, bloom, kamera yolu, başlık);
   `vendor/three` içinde Three.js r170 var, internet gerekmez
 - `templates/blender/`: Blender şablonu (Cycles, varsa GPU)
-- `references/`: sahne sözleşmesi, sinematografi rehberi, sorun giderme, Blender notları
+- `references/`: sahne sözleşmesi, sinematografi rehberi, denenmiş altı görünüm, sorun giderme, Blender notları
 - `examples/`: en üstteki üç örnek sahne (her birinin `preview.gif` dosyasıyla) ve `--audio` ile verilen müziğe
   göre atan audio-reactive örneği (müzik olmadan da hareket eder). Başlangıç sahnesinin `lib/`
   klasörünü kullandıkları için repo kökünden `--root .` ile render edilirler:
