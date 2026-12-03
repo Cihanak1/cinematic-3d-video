@@ -38,7 +38,8 @@
  *   --allow-errors               exit 0 even if the page threw, logged console.error or failed a load during the render
  *   --blur 8 --shutter 0.5       motion blur: average N sub-frames spread over a shutter of 0.5 frame
  *   --alpha                      transparent background; out must end in .webm (VP9) or .mov (ProRes 4444)
- *   --workers 4                  render with N parallel Chrome instances (big win on software WebGL / many cores)
+ *   --workers 4                  render with N parallel Chrome instances (big win on software WebGL / many cores);
+ *                                auto picks N (1-4) from the CPU count, the frame count and free memory, and says why
  *   --sheet                      with --stills: also write sheet.png, all stills in one image with time labels
  *   --qa                         check the frames for black/flat, too dark or blown-out pictures, frozen stretches,
  *                                flicker and HTML text outside the frame or the safe area; prints QA lines and
@@ -547,6 +548,23 @@ const GL_PROBE = `(() => {
   return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER);
 })()`;
 
+// ---------------------------------------------------------------- --workers auto
+// Measured on the starter at 1080p: with 28 logical CPUs 4 workers were fastest, on GPU and on software WebGL (2.1x
+// and 1.7x faster than one), and 6-16 were slower again; with 8 CPUs 2 and 4 were equal; with 4 CPUs 2 was fastest
+// and 4 slower than one. A worker needs about 30 captured frames to pay back its start-up, and Chrome took about 1 GB
+// per worker at 1080p and 2.2 GB with --scale 2.
+const AUTO_WORKERS = { max: 4, cpusPerWorker: 2, capturesPerWorker: 30, baseGB: 0.6, gbPer1080p: 0.45 };
+function autoWorkers({ captures, width, height, scale }) {
+  const cpus = typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length;
+  const freeGB = os.freemem() / 2 ** 30;
+  const perWorkerGB = AUTO_WORKERS.baseGB + AUTO_WORKERS.gbPer1080p * (width * height * scale * scale) / (1920 * 1080);
+  const n = Math.max(1, Math.min(AUTO_WORKERS.max,
+    Math.floor(cpus / AUTO_WORKERS.cpusPerWorker),
+    Math.floor(captures / AUTO_WORKERS.capturesPerWorker),
+    Math.floor(freeGB / perWorkerGB)));
+  return { n, why: `${cpus} CPUs, ${captures} frames to capture, ${freeGB.toFixed(1)} GB free memory` };
+}
+
 // ---------------------------------------------------------------- QA (--qa)
 // Picture checks run on a small grey copy of each frame (long side 320 px; transparent pixels shown over mid grey),
 // decoded by ffmpeg from the finished file. Text checks read the page's text boxes after each seek(), in the same
@@ -928,7 +946,8 @@ async function main() {
   const usePng = !!o.png || alpha;
   const blur = parseNumberOpt(o.blur, 1, '--blur', { min: 1, integer: true });
   const shutter = parseNumberOpt(o.shutter, 0.5, '--shutter', { min: 0, exclusiveMin: true });
-  const workers = parseNumberOpt(o.workers, 1, '--workers', { min: 1, integer: true });
+  const workersAuto = o.workers === 'auto';
+  const workers = workersAuto ? 1 : parseNumberOpt(o.workers, 1, '--workers', { min: 1, integer: true });
   const timeout = parseNumberOpt(o.timeout, 60, '--timeout', { min: 0, exclusiveMin: true });
   const crf = parseNumberOpt(o.crf, 18, '--crf', { min: 0, max: 51, integer: true });
   const t0 = parseNumberOpt(o.start, 0, '--start', { min: 0 });
@@ -1122,7 +1141,12 @@ async function main() {
 
     // ---- video
     const total = Math.max(1, Math.round((t1 - t0) * fps));
-    const nWorkers = Math.min(workers, total);
+    let nWorkers = Math.min(workers, total);
+    if (workersAuto) {
+      const a = autoWorkers({ captures: total * blur, width, height, scale });
+      nWorkers = a.n;
+      console.error(`--workers auto: ${a.n} (${a.why})`);
+    }
     fs.rmSync(workDir, { recursive: true, force: true });
     fs.mkdirSync(workDir, { recursive: true });
     fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });

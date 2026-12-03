@@ -61,7 +61,11 @@ checks came to their limits.
 - The log line `WebGL renderer: ... SwiftShader` means software rendering (no GPU access). That is 10-50x slower. On a
   normal desktop with a GPU it should show your graphics card (`ANGLE (NVIDIA ... RTX ...)`). If it does not, update the
   GPU driver, close other Chrome headless instances, or try `--gl gpu` to see the real error instead of silently falling back.
-- No GPU and several CPU cores: `--workers 4` renders different parts of the video in parallel Chrome instances.
+- `--workers auto` renders different parts of the video in parallel Chrome instances and picks how many (1-4) from
+  the CPU count, the number of frames and free memory; the log line `--workers auto: N (...)` says why. On a
+  28-thread machine 4 workers rendered the starter 2.1x faster on a GPU and 1.7x faster on software WebGL (at
+  640x360); more than 4 was slower again, and with 4 CPU threads 2 workers were best. Each worker is a Chrome using about 1 GB at 1080p (2 GB
+  with `--scale 2`). Give a number (`--workers 2`) to override it.
 - Lower the cost per frame: `--scale 1` while iterating, shadow `mapSize` 1024, fewer particles, and `bloom: null` in
   `createStage()` if the shot does not need the glow (the starter has no setting for the bloom resolution).
 - `--crf 18 --preset veryfast` is the default; slower presets cost minutes for tiny gains. For small files raise `--crf` (23-28).

@@ -136,7 +136,8 @@ node scripts/render.mjs my-video/index.html --out video.mp4 --qa
 # cinematic motion blur: 8 sub-frames per frame, shutter open for half a frame
 node scripts/render.mjs my-video/index.html --out video.mp4 --blur 8 --shutter 0.5
 
-# use every core: 4 Chrome instances render different parts of the video, then they are joined
+# use every core: 4 Chrome instances render different parts of the video, then they are joined;
+# --workers auto picks 1-4 from the CPU count, the length and free memory (4 was fastest in our tests)
 node scripts/render.mjs my-video/index.html --out video.mp4 --workers 4
 
 # transparent background (WebM VP9, or .mov for ProRes 4444): for overlays and logo stings
@@ -174,7 +175,7 @@ templates/smoke-test.html   dependency-free WebGL scene that checks the toolchai
 templates/starter/          Three.js starter: glossy hero, rings, particles, bloom, camera path, HTML title
                             (vendor/three holds Three.js r170, so it renders offline)
 templates/blender/          headless Blender template (Cycles, GPU if available)
-references/                 page contract, cinematography guide, troubleshooting, Blender notes
+references/                 page contract, cinematography guide, six tested looks, troubleshooting, Blender notes
 examples/                   the three scenes shown at the top (each with its preview.gif), plus audio-reactive,
                             which pulses with the --audio track (and still animates without one)
 ```

@@ -220,6 +220,45 @@ test('--workers matches a single-worker render', () => {
   assert.ok(avg > 40, `frames differ between worker counts (PSNR ${avg})`);
 });
 
+test('--workers auto picks the count from CPUs, frames and memory, and matches one worker', () => {
+  // 30 frames are too few to pay back a second Chrome, whatever the machine.
+  const short = run([smoke, '--out', path.join(tmp, 'wa1.mp4'), '--duration', '1', '--workers', 'auto', ...SIZE]);
+  assert.equal(short.code, 0, short.out);
+  assert.match(short.out, /--workers auto: 1 \(\d+ CPUs, 30 frames to capture, [\d.]+ GB free memory\)/);
+
+  const one = path.join(tmp, 'wa-one.mp4'), auto = path.join(tmp, 'wa-auto.mp4');
+  ok([smoke, '--out', one, '--duration', '4', ...SIZE]);
+  const out = ok([smoke, '--out', auto, '--duration', '4', '--workers', 'auto', ...SIZE]);
+  const n = Number(/--workers auto: (\d+) /.exec(out)?.[1]);
+  const byCpu = Math.floor(os.availableParallelism() / 2);
+  if (os.freemem() > 4 * 2 ** 30) assert.equal(n, Math.max(1, Math.min(4, byCpu)), out); // 120 frames allow 4
+  else assert.ok(n >= 1 && n <= 4, out);
+  if (n > 1) assert.match(out, new RegExp(`, ${n} workers`));
+  assert.equal(probe(auto).video.nb_read_frames, '120');
+  const r = spawnSync('ffmpeg', ['-hide_banner', '-i', one, '-i', auto, '-lavfi', 'psnr', '-f', 'null', '-'], { encoding: 'utf8' });
+  const avg = Number(/average:([\d.]+|inf)/.exec(r.stderr)?.[1].replace('inf', '99'));
+  assert.ok(avg > 40, `frames differ with --workers auto (PSNR ${avg})`);
+
+  // --blur multiplies the captures: 1 s with --blur 4 is 120 captures.
+  const blurred = ok([smoke, '--out', path.join(tmp, 'wa-blur.mp4'), '--duration', '1', '--blur', '4', '--workers', 'auto', ...SIZE]);
+  assert.match(blurred, /--workers auto: \d \(\d+ CPUs, 120 frames to capture/);
+  assert.match(run([smoke, '--out', path.join(tmp, 'wa-bad.mp4'), '--workers', 'many', ...SIZE]).out, /--workers must be a finite number \(got "many"\)/);
+});
+
+test('SKILL.md points to files that exist, and references/looks.md has its six looks', () => {
+  const skill = fs.readFileSync(path.join(root, 'SKILL.md'), 'utf8');
+  const paths = [...skill.matchAll(/`((?:references|examples|templates|scripts)\/[\w./-]+)`/g)].map((m) => m[1]);
+  assert.ok(paths.includes('references/looks.md'), 'SKILL.md should point to references/looks.md');
+  for (const p of paths) assert.ok(fs.existsSync(path.join(root, p)), `SKILL.md mentions ${p}, which does not exist`);
+  const looks = fs.readFileSync(path.join(root, 'references', 'looks.md'), 'utf8');
+  const headings = [...looks.matchAll(/^## (.+)$/gm)].map((m) => m[1]).filter((h) => !h.startsWith('How to'));
+  assert.equal(headings.length, 6, headings.join(', '));
+  for (const h of headings) {
+    const anchor = '#' + h.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-');
+    assert.ok(looks.includes(`](${anchor})`), `the table in looks.md does not link to "${h}"`);
+  }
+});
+
 test('stills and contact sheet', () => {
   const d = path.join(tmp, 'stills');
   ok([smoke, '--stills', '0,0.5,1', '--sheet', '--out', d, ...SIZE]);

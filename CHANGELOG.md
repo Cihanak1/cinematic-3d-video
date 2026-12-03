@@ -21,8 +21,17 @@ All notable changes to this project are listed here. Versions follow [Semantic V
   registered with the starter's new `trackText(mesh, label, camera)`, and any page can report its own text boxes with
   an optional `window.__qaText()`. It adds under a second to an 8-second 1080p render (0.3-0.9 s, depending on the
   machine). `SKILL.md` adds `--qa` to the stills step, and `references/troubleshooting.md` explains each warning.
+- `references/looks.md`: six tested looks (neon night, dark studio, bright minimal, golden hour, deep space, bold
+  pop) with exact values for the starter's stage, fog, lights, materials and title, and which briefs each one suits.
+  Each was rendered from the starter and passed `--qa` without warnings. `SKILL.md` points to it from the brief step
+  and from its reference table.
+- `--workers auto` picks the number of parallel Chrome instances (1 to 4) from the CPU count, the number of frames to
+  capture and free memory, and prints why. On the starter, 4 workers were fastest with 28 CPU threads (2.1x one
+  worker on a GPU at 1080p, 1.7x on software WebGL at 640x360) and 2 with 4 threads; more than 4 was slower. The
+  default stays 1.
 
 ### Changed
+- `SKILL.md` suggests `--workers auto` for the final render instead of `--workers 4`.
 - `SKILL.md` tells Claude to derive a video's look (palette, light, camera, composition) from the brief alone, not
   from other videos it remembers making: being different from them is not a goal, and the same brief should get a
   result of the same quality.
