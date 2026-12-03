@@ -20,6 +20,8 @@ const render = path.join(here, 'render.mjs');
 const smoke = path.join(root, 'templates', 'smoke-test.html');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'c3v-selftest-'));
 const SIZE = ['--width', '320', '--height', '180'];
+// Every scene in examples/: each is rendered offline, copied into the starter, and with --alpha below.
+const EXAMPLES = ['title-reveal', 'product-turntable', 'fly-through', 'audio-reactive', 'vertical-social', 'kinetic-type'];
 
 const run = (args, opts = {}) => {
   const r = spawnSync(process.execPath, [render, ...args], { encoding: 'utf8', timeout: 180000, ...opts });
@@ -603,7 +605,7 @@ test('the starter and the examples render without any network request (vendored 
   const starter = path.join(tmp, 'starter');
   fs.cpSync(path.join(root, 'templates', 'starter'), starter, { recursive: true }); // the way users copy it
   const scenes = [[path.join(starter, 'index.html')],
-    ...['title-reveal', 'product-turntable', 'fly-through', 'audio-reactive'].map((n) => [path.join(root, 'examples', n, 'index.html'), '--root', root])];
+    ...EXAMPLES.map((n) => [path.join(root, 'examples', n, 'index.html'), '--root', root])];
   for (const [scene, ...extra] of scenes) {
     const cacheDir = fs.mkdtempSync(path.join(tmp, 'nocache-'));
     const f = path.join(fs.mkdtempSync(path.join(tmp, 'offline-')), 'v.mp4');
@@ -619,7 +621,7 @@ test('the starter and the examples render without any network request (vendored 
 
 test('an example copied into a copy of the starter renders without --root', () => {
   // The recipe in SKILL.md and README.md: copy templates/starter/, drop the example in as index.html, fix the paths.
-  for (const n of ['title-reveal', 'product-turntable', 'fly-through', 'audio-reactive']) {
+  for (const n of EXAMPLES) {
     const dir = path.join(tmp, `copied-${n}`);
     fs.cpSync(path.join(root, 'templates', 'starter'), dir, { recursive: true });
     const html = fs.readFileSync(path.join(root, 'examples', n, 'index.html'), 'utf8');
@@ -635,7 +637,7 @@ test('an example copied into a copy of the starter renders without --root', () =
 });
 
 test('the examples are transparent with --alpha --query alpha (no fog or floor)', () => {
-  for (const n of ['title-reveal', 'product-turntable', 'fly-through', 'audio-reactive']) {
+  for (const n of EXAMPLES) {
     const d = path.join(tmp, `alpha-${n}`);
     ok([path.join(root, 'examples', n, 'index.html'), '--root', root, '--stills', '3', '--alpha', '--query', 'alpha', '--out', d, ...SIZE]);
     const px = firstFrameRGBA(path.join(d, 'frame_003.00s.png'), 320, 180);
@@ -644,6 +646,26 @@ test('the examples are transparent with --alpha --query alpha (no fog or floor)'
     assert.ok(clear / total > 0.4, `${n}: only ${Math.round(100 * clear / total)}% of the frame is transparent`);
     assert.ok(clear / total < 0.98, `${n}: the subject is missing`);
   }
+});
+
+test('the examples list in the self-test matches examples/, SKILL.md and both READMEs', () => {
+  const dirs = fs.readdirSync(path.join(root, 'examples')).filter((d) => fs.existsSync(path.join(root, 'examples', d, 'index.html')));
+  assert.deepEqual([...dirs].sort(), [...EXAMPLES].sort());
+  for (const doc of ['SKILL.md', 'README.md', 'README.tr.md']) {
+    const text = fs.readFileSync(path.join(root, doc), 'utf8');
+    for (const n of EXAMPLES) assert.ok(text.includes(`examples/${n}`) || text.includes(n), `${doc} does not mention ${n}`);
+  }
+});
+
+test('the vertical-social and kinetic-type examples pass --qa in portrait and landscape', () => {
+  // Both are meant for any aspect ratio: text stays in the safe area and nothing freezes or blows out.
+  for (const [n, w, h] of [['vertical-social', 180, 320], ['vertical-social', 320, 180], ['kinetic-type', 320, 180], ['kinetic-type', 180, 320]]) {
+    const f = path.join(tmp, `qa-${n}-${w}x${h}.mp4`);
+    const out = ok([path.join(root, 'examples', n, 'index.html'), '--root', root, '--out', f, '--qa-strict', '--workers', 'auto', '--width', String(w), '--height', String(h)]);
+    assert.match(out, /^QA {2}no warnings/m, `${n} ${w}x${h}`);
+  }
+  assert.equal(probe(path.join(tmp, 'qa-vertical-social-180x320.mp4')).video.nb_read_frames, '210');
+  assert.equal(probe(path.join(tmp, 'qa-kinetic-type-320x180.mp4')).video.nb_read_frames, '270');
 });
 
 test('the starter eases its camera position and look target the same way', () => {

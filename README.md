@@ -177,7 +177,9 @@ templates/starter/          Three.js starter: glossy hero, rings, particles, blo
 templates/blender/          headless Blender template (Cycles, GPU if available)
 references/                 page contract, cinematography guide, six tested looks, troubleshooting, Blender notes
 examples/                   the three scenes shown at the top (each with its preview.gif), plus audio-reactive,
-                            which pulses with the --audio track (and still animates without one)
+                            which pulses with the --audio track (and still animates without one), vertical-social,
+                            a 1080x1920 product ad ending on a call-to-action card, and kinetic-type, words that
+                            build letter by letter
 ```
 
 The examples share the starter's `lib/`, so render them from the repository root with `--root .`:
@@ -185,6 +187,7 @@ The examples share the starter's `lib/`, so render them from the repository root
 ```bash
 node scripts/render.mjs examples/title-reveal/index.html --root . --out title.mp4
 node scripts/render.mjs examples/audio-reactive/index.html --root . --audio track.mp3 --out pulse.mp4
+node scripts/render.mjs examples/vertical-social/index.html --root . --size vertical --out social.mp4
 ```
 
 To use one outside this repository, copy `templates/starter/`, replace its `index.html` with the example's and change every `../../templates/starter/` in it to `./`.

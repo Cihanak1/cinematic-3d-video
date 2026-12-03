@@ -177,11 +177,13 @@ aynı istekleri skill'in iki sürümüyle (iki git ref'i), aynı modelle ve haf�
   `vendor/three` içinde Three.js r170 var, internet gerekmez
 - `templates/blender/`: Blender şablonu (Cycles, varsa GPU)
 - `references/`: sahne sözleşmesi, sinematografi rehberi, denenmiş altı görünüm, sorun giderme, Blender notları
-- `examples/`: en üstteki üç örnek sahne (her birinin `preview.gif` dosyasıyla) ve `--audio` ile verilen müziğe
-  göre atan audio-reactive örneği (müzik olmadan da hareket eder). Başlangıç sahnesinin `lib/`
+- `examples/`: en üstteki üç örnek sahne (her birinin `preview.gif` dosyasıyla), `--audio` ile verilen müziğe
+  göre atan audio-reactive örneği (müzik olmadan da hareket eder), harekete geçirici bir kartla biten 1080x1920
+  ürün reklamı vertical-social ve kelimeleri harf harf kuran kinetic-type. Başlangıç sahnesinin `lib/`
   klasörünü kullandıkları için repo kökünden `--root .` ile render edilirler:
   `node scripts\render.mjs examples\title-reveal\index.html --root . --out baslik.mp4`
   `node scripts\render.mjs examples\audio-reactive\index.html --root . --audio muzik.mp3 --out pulse.mp4`
+  `node scripts\render.mjs examples\vertical-social\index.html --root . --size vertical --out sosyal.mp4`
   Bir örneği repo dışında kullanmak için `templates/starter/` klasörünü kopyala, içindeki `index.html` yerine
   örneğinkini koy ve dosyadaki her `../../templates/starter/` ifadesini `./` yap.
 

@@ -30,6 +30,11 @@ All notable changes to this project are listed here. Versions follow [Semantic V
   worker on a GPU at 1080p, 1.7x on software WebGL at 640x360) and 2 with 4 threads; more than 4 was slower. The
   default stays 1.
 
+- Two examples: `examples/vertical-social`, a 7-second 1080x1920 product ad (the product drops in, an offer pops,
+  and it ends on a call-to-action card inside the vertical safe area), and `examples/kinetic-type`, 9 seconds of
+  words built letter by letter over speed lines. Both work in portrait and landscape and pass `--qa` in both;
+  `SKILL.md` and the READMEs list them, and the self-test renders them with the other examples.
+
 ### Changed
 - `SKILL.md` suggests `--workers auto` for the final render instead of `--workers 4`.
 - `SKILL.md` tells Claude to derive a video's look (palette, light, camera, composition) from the brief alone, not
